@@ -473,7 +473,7 @@ Apache License
 
 Applies to:
 
-- `github.com/mark3labs/mcp-go` v1.6.0
+- `github.com/mark3labs/mcp-go` v1.7.0
 
 ```
 MIT License
