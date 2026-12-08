@@ -11,6 +11,7 @@ ifeq ($(OS),windows)
   DEBUG_BIN = bin/$(OS)_$(ARCH)$(if $(GOARM),v$(GOARM),)/$(TARGET)-debug.exe
 endif
 GOLANGCI_LINT := ./bin/golangci-lint
+GOLANGCI_LINT_VERSION := v2.15.0
 GO_LICENSES := $(shell go env GOPATH)/bin/go-licenses
 # Integration test timeout. Override on the command line for long-running fixtures
 # (e.g. Azure Managed Redis takes 10-20 min to provision):
@@ -75,8 +76,8 @@ lint-all: lint-install
 	$(GOLANGCI_LINT) run --enable=errcheck,govet,ineffassign,staticcheck,gocyclo,unused,gocognit,gosec,gocritic
 
 lint-install:
-	@if [ ! -f $(GOLANGCI_LINT) ]; then \
-		curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s v2.9.0; \
+	@if [ ! -x $(GOLANGCI_LINT) ] || [ "$$($(GOLANGCI_LINT) version --short 2>/dev/null)" != "$(patsubst v%,%,$(GOLANGCI_LINT_VERSION))" ]; then \
+		curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/$(GOLANGCI_LINT_VERSION)/install.sh | sh -s -- $(GOLANGCI_LINT_VERSION); \
 	fi
 
 vet:
