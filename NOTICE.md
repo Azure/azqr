@@ -193,7 +193,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 Applies to:
 
-- `github.com/google/jsonschema-go/jsonschema` v0.4.3
+- `github.com/google/jsonschema-go/jsonschema` v0.4.4
 
 ```
 MIT License
@@ -291,7 +291,7 @@ SOFTWARE.
 Applies to:
 
 - `github.com/kylelemons/godebug` v1.1.0
-- `github.com/richardlehane/mscfb` v1.0.9
+- `github.com/richardlehane/mscfb` v1.0.10
 - `github.com/richardlehane/msoleps/types` v1.0.6
 
 ```
@@ -502,7 +502,7 @@ Apache License
 
 Applies to:
 
-- `github.com/mark3labs/mcp-go` v1.7.0
+- `github.com/mark3labs/mcp-go` v1.8.0
 
 ```
 MIT License
@@ -532,7 +532,7 @@ SOFTWARE.
 
 Applies to:
 
-- `github.com/mattn/go-colorable` v0.1.15
+- `github.com/mattn/go-colorable` v0.1.16
 
 ```
 The MIT License (MIT)
@@ -856,7 +856,7 @@ SOFTWARE.
 
 Applies to:
 
-- `github.com/spf13/pflag` v1.0.10
+- `github.com/spf13/pflag` v1.1.0
 
 ```
 Copyright (c) 2012 Alex Ogier. All rights reserved.
@@ -1070,11 +1070,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Applies to:
 
-- `golang.org/x/crypto` v0.60.0
-- `golang.org/x/net/html` v0.63.0
+- `golang.org/x/crypto` v0.61.0
+- `golang.org/x/net/html` v0.65.0
 - `golang.org/x/sync/singleflight` v0.25.0
-- `golang.org/x/sys/unix` v0.50.0
-- `golang.org/x/text` v0.44.0
+- `golang.org/x/sys/unix` v0.51.0
+- `golang.org/x/text` v0.45.0
 - `golang.org/x/time/rate` v0.16.0
 
 ```
