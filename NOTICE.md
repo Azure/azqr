@@ -11,15 +11,14 @@ are grouped together.
 
 ## Third-Party Components
 
-42 third-party components are included below, grouped into 24 distinct license texts.
+42 third-party components are included below, grouped into 25 distinct license texts.
 
 ### MIT (variant 1)
 
 Applies to:
 
-- `github.com/Azure/azure-sdk-for-go/sdk/azcore` v1.24.0
+- `github.com/Azure/azure-sdk-for-go/sdk/azcore` v1.24.1
 - `github.com/Azure/azure-sdk-for-go/sdk/azidentity` v1.15.0
-- `github.com/Azure/azure-sdk-for-go/sdk/internal` v1.13.0
 
 ```
 MIT License
@@ -49,6 +48,36 @@ SOFTWARE
 
 Applies to:
 
+- `github.com/Azure/azure-sdk-for-go/sdk/internal` v1.13.1
+
+```
+MIT License
+
+Copyright (c) Microsoft Corporation.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### MIT (variant 3)
+
+Applies to:
+
 - `github.com/Azure/azure-sdk-for-go/sdk/monitor/query/azmetrics` v1.3.0
 
 ```
@@ -75,7 +104,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE
 ```
 
-### MIT (variant 3)
+### MIT (variant 4)
 
 Applies to:
 
@@ -113,7 +142,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### MIT (variant 4)
+### MIT (variant 5)
 
 Applies to:
 
@@ -143,11 +172,11 @@ MIT License
     SOFTWARE
 ```
 
-### MIT (variant 5)
+### MIT (variant 6)
 
 Applies to:
 
-- `github.com/golang-jwt/jwt/v5` v5.3.1
+- `github.com/golang-jwt/jwt/v5` v5.4.0
 
 ```
 Copyright (c) 2012 Dave Grijalva
@@ -160,7 +189,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### MIT (variant 6)
+### MIT (variant 7)
 
 Applies to:
 
@@ -226,7 +255,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### MIT (variant 7)
+### MIT (variant 8)
 
 Applies to:
 
@@ -469,7 +498,7 @@ Apache License
    limitations under the License.
 ```
 
-### MIT (variant 8)
+### MIT (variant 9)
 
 Applies to:
 
@@ -499,7 +528,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### MIT (variant 9)
+### MIT (variant 10)
 
 Applies to:
 
@@ -529,7 +558,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### MIT (variant 10)
+### MIT (variant 11)
 
 Applies to:
 
@@ -579,7 +608,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### MIT (variant 11)
+### MIT (variant 12)
 
 Applies to:
 
@@ -793,7 +822,7 @@ Apache License
       of your accepting any such warranty or additional liability.
 ```
 
-### MIT (variant 12)
+### MIT (variant 13)
 
 Applies to:
 
@@ -860,7 +889,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### MIT (variant 13)
+### MIT (variant 14)
 
 Applies to:
 
@@ -1041,11 +1070,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Applies to:
 
-- `golang.org/x/crypto` v0.58.0
-- `golang.org/x/net` v0.62.0
+- `golang.org/x/crypto` v0.60.0
+- `golang.org/x/net/html` v0.63.0
 - `golang.org/x/sync/singleflight` v0.25.0
-- `golang.org/x/sys/unix` v0.49.0
-- `golang.org/x/text` v0.43.0
+- `golang.org/x/sys/unix` v0.50.0
+- `golang.org/x/text` v0.44.0
 - `golang.org/x/time/rate` v0.16.0
 
 ```
@@ -1078,7 +1107,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### MIT (variant 14)
+### MIT (variant 15)
 
 Applies to:
 
