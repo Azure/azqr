@@ -502,7 +502,7 @@ Apache License
 
 Applies to:
 
-- `github.com/mark3labs/mcp-go` v1.8.0
+- `github.com/mark3labs/mcp-go` v1.9.0
 
 ```
 MIT License
