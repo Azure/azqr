@@ -32,7 +32,7 @@
   },
   "devDependencies": {
     "autoprefixer": "^10.4.14",
-    "hugo-extended": "0.172.1",
+    "hugo-extended": "0.172.2",
     "postcss-cli": "^12.0.0"
   }
 }
