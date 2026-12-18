@@ -30,7 +30,7 @@ func (s *ArcSQLScanner) Scan(ctx context.Context, cred azcore.TokenCredential, s
 		| extend Build = tostring(properties.currentVersion)
 		| extend DefenderStatus = tostring(properties.azureDefenderStatus)
 		| extend patchLevel = tostring(properties.patchLevel)
-		| extend vcores = toint(properties.vCore)
+		| extend vcores = tostring(toint(properties.vCore))
 		| join kind=inner (resources
 		| where type == 'microsoft.hybridcompute/machines/extensions' 
 		| where properties.type == "WindowsAgent.SqlServer"
