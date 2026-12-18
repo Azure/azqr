@@ -1346,7 +1346,7 @@
 	{
 		"category": "MonitoringAndAlerting",
 		"impact": "Low",
-		"learnMoreUrl": "",
+		"learnMoreUrl": "https://learn.microsoft.com/en-us/azure/azure-monitor/essentials/diagnostic-settings",
 		"recommendation": "Plan should have diagnostic settings enabled",
 		"recommendationId": "asp-001",
 		"resourceType": "microsoft.web/serverfarms"
@@ -2762,7 +2762,7 @@
 	{
 		"category": "MonitoringAndAlerting",
 		"impact": "Low",
-		"learnMoreUrl": "",
+		"learnMoreUrl": "https://learn.microsoft.com/en-us/azure/azure-monitor/essentials/diagnostic-settings",
 		"recommendation": "SQL Database should have diagnostic settings enabled",
 		"recommendationId": "sqldb-001",
 		"resourceType": "microsoft.sql/servers/databases"

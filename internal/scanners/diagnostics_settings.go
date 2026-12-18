@@ -32,6 +32,9 @@ type DiagnosticSettingRecommendation struct {
 
 // typesWithDiagnosticSettingsSupport maps Azure resource types (lowercase) to their diagnostic settings recommendations.
 // Resources with nil values support diagnostic settings but don't have dedicated scanner rules (legacy/system resources).
+// defaultDiagnosticSettingsDescription is the guidance shown for every diagnostic settings recommendation.
+const defaultDiagnosticSettingsDescription = "Enable diagnostic settings to send platform logs and metrics to a Log Analytics workspace, storage account or event hub for troubleshooting, auditing and alerting."
+
 var typesWithDiagnosticSettingsSupport = map[string]*DiagnosticSettingRecommendation{
 	"microsoft.datafactory/factories": {
 		RecommendationID: "adf-001",
@@ -81,7 +84,7 @@ var typesWithDiagnosticSettingsSupport = map[string]*DiagnosticSettingRecommenda
 	"microsoft.web/serverfarms": {
 		RecommendationID: "asp-001",
 		Recommendation:   "Plan should have diagnostic settings enabled",
-		LearnMoreUrl:     "",
+		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/azure-monitor/essentials/diagnostic-settings",
 	},
 	"microsoft.web/sites": {
 		RecommendationID: "app-001",
@@ -146,7 +149,7 @@ var typesWithDiagnosticSettingsSupport = map[string]*DiagnosticSettingRecommenda
 	"microsoft.dbformariadb/servers": {
 		RecommendationID: "maria-001",
 		Recommendation:   "MariaDB should have diagnostic settings enabled",
-		LearnMoreUrl:     "",
+		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/azure-monitor/essentials/diagnostic-settings",
 	},
 	"microsoft.dbformysql/servers": {
 		RecommendationID: "mysql-001",
@@ -196,7 +199,7 @@ var typesWithDiagnosticSettingsSupport = map[string]*DiagnosticSettingRecommenda
 	"microsoft.sql/servers/databases": {
 		RecommendationID: "sqldb-001",
 		Recommendation:   "SQL Database should have diagnostic settings enabled",
-		LearnMoreUrl:     "",
+		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/azure-monitor/essentials/diagnostic-settings",
 	},
 	"microsoft.search/searchservices": {
 		RecommendationID: "srch-006",
@@ -306,6 +309,7 @@ func GetRecommendations() map[string]map[string]models.GraphRecommendation {
 				ResourceType:     resourceType,
 				Category:         string(models.CategoryMonitoringAndAlerting),
 				Recommendation:   rec.Recommendation,
+				LongDescription:  defaultDiagnosticSettingsDescription,
 				Impact:           string(models.ImpactLow),
 				LearnMoreLink: []struct {
 					Name string `yaml:"name"`
