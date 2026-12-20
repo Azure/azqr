@@ -1,0 +1,16 @@
+- description: Monitor Azure DDoS Protection Plan metrics
+  aprlGuid: ae054bf2-aefa-cf4a-8282-741194cef8da
+  recommendationTypeId: null
+  recommendationControl: MonitoringAndAlerting
+  recommendationImpact: Medium
+  recommendationResourceType: Microsoft.Network/ddosProtectionPlans
+  recommendationMetadataState: Active
+  longDescription: |
+    Azure DDoS Plan metrics differentiate packets and bytes by tags: Dropped (packets scrubbed by DDoS), Forwarded (packets to VIP not filtered), and No tag (total packets, sum of dropped and forwarded).
+  potentialBenefits: Enhanced security and traffic insight
+  pgVerified: true
+  automationAvailable: false
+  tags: []
+  learnMoreLink:
+    - name: Monitoring Azure DDoS Protection
+      url: "https://learn.microsoft.com/azure/ddos-protection/monitor-ddos-protection-reference"

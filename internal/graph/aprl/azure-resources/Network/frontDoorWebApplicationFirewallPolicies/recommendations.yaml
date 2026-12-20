@@ -1,0 +1,33 @@
+- description: Inspect Azure Front Door WAF logs for wrongfully blocked legitimate requests
+  aprlGuid: d0cfe47f-686b-5043-bf83-5a3868acb80a
+  recommendationTypeId: null
+  recommendationControl: MonitoringAndAlerting
+  recommendationImpact: High
+  recommendationResourceType: Microsoft.Network/frontdoorWebApplicationFirewallPolicies
+  recommendationMetadataState: Disabled
+  longDescription: |
+    WAF may mistakenly block legitimate requests (false positives). These can be identified by examining the last 24 hours of blocked requests in Log Analytics.
+  potentialBenefits: Reduces false positives, improves access
+  pgVerified: true
+  automationAvailable: false
+  tags: []
+  learnMoreLink:
+    - name: Azure Web Application Firewall monitoring and logging - Access Log
+      url: "https://learn.microsoft.com/azure/web-application-firewall/afds/waf-front-door-monitor?pivots=front-door-standard-premium#access-logs"
+
+- description: Check Azure Application Gateway WAF logs for mistakenly blocked valid requests
+  aprlGuid: 537b4d94-edd1-4041-b13d-8217dfa485f0
+  recommendationTypeId: null
+  recommendationControl: MonitoringAndAlerting
+  recommendationImpact: High
+  recommendationResourceType: Microsoft.Network/frontdoorWebApplicationFirewallPolicies
+  recommendationMetadataState: Disabled
+  longDescription: |
+    WAF may block legitimate requests as false positives. Identifying blocked requests within the last 24 hours through Log Analytics can help manage and mitigate these incorrect blockages efficiently.
+  potentialBenefits: Improve false positive identification
+  pgVerified: true
+  automationAvailable: false
+  tags: []
+  learnMoreLink:
+    - name: Azure Web Application Firewall Monitoring and Logging
+      url: "https://learn.microsoft.com/azure/web-application-firewall/ag/application-gateway-waf-metrics#logs-and-diagnostics"

@@ -1,0 +1,68 @@
+- description: Use Standard Load Balancer SKU
+  aprlGuid: 38c3bca1-97a1-eb42-8cd3-838b243f35ba
+  recommendationTypeId: 332e07de-da0d-4ee7-b1c4-ca9016005e1d
+  recommendationControl: HighAvailability
+  recommendationImpact: High
+  recommendationResourceType: Microsoft.Network/loadBalancers
+  recommendationMetadataState: Active
+  longDescription: |
+    Selecting Standard SKU Load Balancer enhances reliability through availability zones and zone resiliency, ensuring deployments withstand zone and region failures. Unlike Basic, it supports global load balancing and offers an SLA.
+  potentialBenefits: Enhanced reliability and SLA support
+  pgVerified: true
+  automationAvailable: true
+  tags: []
+  learnMoreLink:
+    - name: Reliability and Azure Load Balancer
+      url: "https://learn.microsoft.com/azure/architecture/framework/services/networking/azure-load-balancer/reliability"
+
+- description: Ensure the Backend Pool contains at least two instances
+  aprlGuid: 6d82d042-6d61-ad49-86f0-6a5455398081
+  recommendationTypeId: 5b132ebc-bd86-46fc-b2ee-95bc3e2d3017
+  recommendationControl: HighAvailability
+  recommendationImpact: High
+  recommendationResourceType: Microsoft.Network/loadBalancers
+  recommendationMetadataState: Active
+  longDescription: |
+    Deploying Azure Load Balancers with at least two instances in the backend prevents a single point of failure and supports scalability. Pairing with Virtual Machine Scale Sets is advised for optimal scale building.
+  potentialBenefits: Enhances reliability and scalability
+  pgVerified: true
+  automationAvailable: true
+  tags: []
+  learnMoreLink:
+    - name: Resiliency checklist for specific Azure services- Azure Load Balancer
+      url: "https://learn.microsoft.com/azure/architecture/checklist/resiliency-per-service#azure-load-balancer"
+
+- description: Use NAT Gateway instead of Outbound Rules for Production Workloads
+  aprlGuid: 8d319a05-677b-944f-b9b4-ca0fb42e883c
+  recommendationTypeId: null
+  recommendationControl: HighAvailability
+  recommendationImpact: Medium
+  recommendationResourceType: Microsoft.Network/loadBalancers
+  recommendationMetadataState: Active
+  longDescription: |
+    Outbound rules for Standard Public Load Balancer involve manual port allocation for backend pools, limiting scalability and risk of SNAT port exhaustion. NAT Gateway is recommended for its dynamic scaling and secure internet connectivity.
+  potentialBenefits: Enhanced scalability and reliability
+  pgVerified: true
+  automationAvailable: true
+  tags: []
+  learnMoreLink:
+    - name: Resiliency checklist for specific Azure services- Azure Load Balancer
+      url: "https://learn.microsoft.com/azure/architecture/checklist/resiliency-per-service#azure-load-balancer"
+
+- description: Ensure Standard Load Balancer is zone-redundant
+  aprlGuid: 621dbc78-3745-4d32-8eac-9e65b27b7512
+  recommendationTypeId: 796b9be0-487d-4daa-8771-f08e4d7c9c0c
+  recommendationControl: HighAvailability
+  recommendationImpact: High
+  recommendationResourceType: Microsoft.Network/loadBalancers
+  recommendationMetadataState: Active
+  longDescription: |
+    In regions with Availability Zones, assigning a zone-redundant frontend IP to a Standard Load Balancer ensures continuous traffic distribution even if one availability zone fails, provided other healthy zones and backend instances are available to receive the traffic.
+  potentialBenefits: Enhances uptime and resilience
+  pgVerified: true
+  automationAvailable: true
+  tags: []
+  learnMoreLink:
+    - name: Load Balancer and Availability Zones
+      url: "https://learn.microsoft.com/azure/load-balancer/load-balancer-standard-availability-zones#zone-redundant"
+

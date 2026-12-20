@@ -1,0 +1,16 @@
+- description: Monitor gateway for Site-to-site v-Hub's VPN gateway
+  aprlGuid: f0d4f766-ac19-48c4-b228-4601cc038baa
+  recommendationTypeId: null
+  recommendationControl: MonitoringAndAlerting
+  recommendationImpact: Medium
+  recommendationResourceType: Microsoft.Network/vpnGateways
+  recommendationMetadataState: Active
+  longDescription: |
+    Set up monitoring and alerts for v-Hub's VPN Gateway. Create alert rule for ensuring promptly response to critical events such as packet drop counts, BGP status, Gateway over utilization. Mission Critical workloads should use dual ExpressRoutes instead of VPN.
+  potentialBenefits: Detection and mitigation to avoid disruptions.
+  pgVerified: false
+  automationAvailable: false
+  tags: []
+  learnMoreLink:
+    - name: Virtual WAN Monitoring Best Practices
+      url: "https://learn.microsoft.com/azure/virtual-wan/monitoring-best-practices#virtual-wan-gateways"
