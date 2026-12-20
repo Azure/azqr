@@ -1,0 +1,32 @@
+// Estimated event-free % per (subscription, region, resource type) over the last 90 days,
+// based on confirmed impact only: resolved ServiceIssue events and the impacted resources
+// Azure lists for them (rows Azure marked as Skipped are ignored). Events tagged
+// 'False Positive' are excluded. Durations are clipped to the window, summed per resource
+// and capped at the window. Overlapping events are counted independently.
+resources
+| project rid = tolower(tostring(id)), subscriptionId = tostring(subscriptionId),
+    region = tolower(replace_string(tostring(location), ' ', '')), rtype = tolower(tostring(type))
+| join kind=leftouter (
+    servicehealthresources
+    | extend eventId = tolower(tostring(split(tolower(id), '/impactedresources/')[0]))
+    | summarize props = take_anyif(properties, type =~ 'Microsoft.ResourceHealth/events'),
+        impacted = make_set_if(tolower(tostring(properties.targetResourceId)), type =~ 'Microsoft.ResourceHealth/events/impactedResources' and not(tostring(properties.status) startswith 'Skipped'))
+        by eventId
+    | where props.Status == 'Resolved' and props.EventType == 'ServiceIssue' and not(set_has_element(props.EventTags, 'False Positive'))
+    | extend impactStart = todatetime(tostring(props.ImpactStartTime)), mitigation = todatetime(tostring(props.ImpactMitigationTime)), lastUpdate = todatetime(tostring(props.LastUpdateTime))
+    // Some resolved events report ImpactMitigationTime as 0; fall back to LastUpdateTime.
+    | extend impactMitigation = iff(mitigation > impactStart, mitigation, lastUpdate)
+    | where isnotnull(impactMitigation) and impactMitigation >= impactStart and impactStart < now() and impactMitigation >= ago(90d)
+    | extend durationHours = max_of(0.0, (min_of(impactMitigation, now()) - max_of(impactStart, ago(90d))) / 1h)
+    | mv-expand rid = impacted to typeof(string)
+    | project rid, eventId, durationHours
+) on rid
+| summarize totalHours = sum(durationHours), evs = make_set_if(eventId, isnotempty(eventId)) by rid, subscriptionId, region, rtype
+| extend pct = max_of(0.0, round((2160.0 - min_of(2160.0, totalHours)) * 100 / 2160.0, 3))
+| extend evs = iff(array_length(evs) == 0, dynamic(['']), evs)
+| summarize pctAvg = avg(pct), affectedResources = countif(pct < 100), evl = make_set(evs) by subscriptionId, region, rtype
+| mv-expand evl
+| mv-expand ev = evl to typeof(string)
+| summarize percentageOfTimeWithoutEvents = round(any(pctAvg), 2), affectedResources = any(affectedResources), events = dcountif(ev, isnotempty(ev))
+    by subscriptionId, targetRegion = region, targetResourceType = rtype
+| order by percentageOfTimeWithoutEvents asc, subscriptionId asc, targetRegion asc, targetResourceType asc

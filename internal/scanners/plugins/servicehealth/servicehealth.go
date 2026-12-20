@@ -5,6 +5,7 @@ package servicehealth
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	"sort"
 
@@ -28,7 +29,7 @@ func (s *ServiceHealthScanner) GetMetadata() plugins.PluginMetadata {
 	return plugins.PluginMetadata{
 		Name:        "service-health",
 		Version:     "0.1.0",
-		Description: "Estimates the percentage of time resources were unaffected by Azure service health issues over the last 90 days. Overlapping events are counted independently.",
+		Description: "Estimates the percentage of time resources were unaffected by resolved Azure service issues over the last 90 days, by resource type (from the impacted resources Azure lists) and by impacted service and region. Overlapping events are counted independently.",
 		Author:      "Azure Quick Review Team",
 		License:     "MIT",
 		Type:        plugins.PluginTypeInternal,
@@ -43,123 +44,61 @@ func (s *ServiceHealthScanner) GetMetadata() plugins.PluginMetadata {
 	}
 }
 
-// serviceHealthQuery is the Azure Resource Graph query for service health analysis.
-// It estimates event-free % by:
-//  1. Joining events to impacted resources (no mv-expand — those columns are unused).
-//  2. Summing event durations per resource and capping the total at the reporting window.
-//  3. Computing event-free % per resource before averaging within each bucket.
-//  4. Unioning unaffected resources (each contributing exactly one 100% row).
-//  5. Averaging per-resource values within each (subscription, region, resourceType) bucket.
-//
-// Overlapping events are counted independently, so concurrent events can understate
-// the estimated event-free percentage.
-//
-// Note: ARG does not support 'let' bindings, so subqueries are inlined.
-// The events table is scanned twice: once for per-resource % and once for event counts.
-const serviceHealthQuery = `servicehealthresources
-| where type =~ 'Microsoft.ResourceHealth/events' and properties.Status == 'Resolved'
-  and (properties.EventType == 'ServiceIssue')
-| extend
-    eventTrackingId  = tostring(id),
-    subscriptionId   = tostring(subscriptionId),
-    impactStart      = todatetime(tostring(properties.ImpactStartTime)),
-    impactMitigation = todatetime(tostring(properties.ImpactMitigationTime))
-| where isnotnull(impactMitigation) and impactMitigation >= impactStart
-| extend durationHours = max_of(0.0, round((impactMitigation - impactStart) / 1h, 3))
-| join kind=inner (
-    servicehealthresources
-    | where type == 'microsoft.resourcehealth/events/impactedresources'
-    | extend eventTrackingId = tostring(split(id, '/impactedResources/')[0])
-    | extend p = parse_json(properties)
-    | project
-        eventTrackingId,
-        targetResourceId   = tostring(p.targetResourceId),
-        targetResourceType = tostring(p.targetResourceType),
-        targetRegion       = tostring(p.targetRegion)
-) on $left.eventTrackingId == $right.eventTrackingId
-| project subscriptionId, targetRegion, targetResourceId, targetResourceType, durationHours
-| summarize totalDurationHours = sum(durationHours)
-    by targetResourceId, subscriptionId, targetRegion, targetResourceType
-| extend totalDurationHours = min_of(toreal(2160), totalDurationHours)
-| extend percentageOfTimeWithoutEvents = max_of(0.0, round((2160 - totalDurationHours) * 100 / 2160, 3))
-| project subscriptionId, targetRegion, targetResourceId, targetResourceType, percentageOfTimeWithoutEvents
-| union (
-    resources
-    | project subscriptionId = tostring(subscriptionId), targetRegion = tostring(location),
-              targetResourceId = tostring(id), targetResourceType = tostring(type)
-    | join kind=leftouter (
-        servicehealthresources
-        | where type == 'microsoft.resourcehealth/events/impactedresources'
-        | extend p = parse_json(properties)
-        | project targetResourceId = tostring(p.targetResourceId)
-        | distinct targetResourceId
-    ) on targetResourceId
-    | where isempty(targetResourceId1)
-    | project subscriptionId, targetRegion, targetResourceId, targetResourceType,
-        percentageOfTimeWithoutEvents = toreal(100)
+//go:embed kql/service_health.kql
+var serviceHealthQuery string
+
+//go:embed kql/service_health_by_service.kql
+var serviceHealthByServiceQuery string
+
+const (
+	byResourceTypeDescription = "Estimated Azure service health event-free time by subscription, region, and resource type over the last 90 days, based on the impacted resources Azure lists for resolved service issues. Overlapping events are counted independently."
+	byServiceDescription      = "Azure service health event-free time by subscription, impacted service, and region over the last 90 days, as reported by resolved service issues. Only regions where the subscription has resources are included. Overlapping events are counted independently."
 )
-| summarize
-    percentageOfTimeWithoutEvents = round(avg(percentageOfTimeWithoutEvents), 2),
-    affectedResources             = countif(percentageOfTimeWithoutEvents < 100)
-    by subscriptionId, targetRegion, targetResourceType
-| join kind=leftouter (
-    servicehealthresources
-    | where type =~ 'Microsoft.ResourceHealth/events' and properties.Status == 'Resolved'
-      and properties.EventType == 'ServiceIssue'
-    | extend eventId = tostring(id), subscriptionId = tostring(subscriptionId)
-    | join kind=inner (
-        servicehealthresources
-        | where type == 'microsoft.resourcehealth/events/impactedresources'
-        | extend eventId = tostring(split(id, '/impactedResources/')[0])
-        | extend p = parse_json(properties)
-        | project eventId, targetResourceType = tostring(p.targetResourceType),
-                  targetRegion = tostring(p.targetRegion)
-    ) on eventId
-    | summarize events = dcount(eventId) by subscriptionId, targetRegion, targetResourceType
-) on subscriptionId, targetRegion, targetResourceType
-| project
-    subscriptionId,
-    targetRegion,
-    targetResourceType,
-    percentageOfTimeWithoutEvents,
-    events            = coalesce(events, 0),
-    affectedResources
-| order by percentageOfTimeWithoutEvents asc`
+
+// eventFreeTimeRow is a row of the event-free time by resource type query.
+type eventFreeTimeRow struct {
+	SubscriptionID                string  `json:"subscriptionId"`
+	TargetRegion                  string  `json:"targetRegion"`
+	TargetResourceType            string  `json:"targetResourceType"`
+	PercentageOfTimeWithoutEvents float64 `json:"percentageOfTimeWithoutEvents"`
+	Events                        int64   `json:"events"`
+	AffectedResources             int64   `json:"affectedResources"`
+}
+
+// serviceEventFreeTimeRow is a row of the event-free time by impacted service query.
+type serviceEventFreeTimeRow struct {
+	SubscriptionID                string  `json:"subscriptionId"`
+	ImpactedService               string  `json:"impactedService"`
+	Region                        string  `json:"region"`
+	PercentageOfTimeWithoutEvents float64 `json:"percentageOfTimeWithoutEvents"`
+	Events                        int64   `json:"events"`
+	TotalHours                    float64 `json:"totalHours"`
+}
 
 // Scan executes the plugin and returns table data
 func (s *ServiceHealthScanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscriptions map[string]string, params *models.ScanParams) ([]plugins.ExternalPluginOutput, error) {
 	log.Info().Msg("Scanning service health event-free time across subscriptions")
 
-	// Create graph client and execute query
 	graphClient := graph.NewGraphQuery(cred)
 	result, err := graphClient.Query(ctx, serviceHealthQuery, subscriptions)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to query service health by resource type: %w", err)
+	}
+	byServiceResult, err := graphClient.Query(ctx, serviceHealthByServiceQuery, subscriptions)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query service health by impacted service: %w", err)
 	}
 
-	// Initialize table with headers
-	table := [][]string{
-		{"Subscription ID", "Target Region", "Target Resource Type", "Estimated Event-Free %", "Events Count", "Affected Resources"},
+	table := [][]string{s.GetMetadata().HeaderRow()}
+	outputs := []plugins.ExternalPluginOutput{
+		{Metadata: s.GetMetadata(), SheetName: "Service Issues", Description: byResourceTypeDescription},
+		{SheetName: "Service Issues by Service", Description: byServiceDescription, Table: buildByServiceTable(byServiceResult)},
 	}
 
 	if result == nil || result.Data == nil {
 		log.Warn().Msg("No service health data returned from query")
-		return []plugins.ExternalPluginOutput{{
-			Metadata:    s.GetMetadata(),
-			SheetName:   "Service Issues",
-			Description: "Estimated Azure service health event-free time by subscription, region, and resource type. Overlapping events are counted independently.",
-			Table:       table,
-		}}, nil
-	}
-
-	// Process query results
-	type eventFreeTimeRow struct {
-		SubscriptionID                string  `json:"subscriptionId"`
-		TargetRegion                  string  `json:"targetRegion"`
-		TargetResourceType            string  `json:"targetResourceType"`
-		PercentageOfTimeWithoutEvents float64 `json:"percentageOfTimeWithoutEvents"`
-		Events                        int64   `json:"events"`
-		AffectedResources             int64   `json:"affectedResources"`
+		outputs[0].Table = table
+		return outputs, nil
 	}
 
 	var filters *models.Filters
@@ -203,12 +142,27 @@ func (s *ServiceHealthScanner) Scan(ctx context.Context, cred azcore.TokenCreden
 
 	log.Info().Msgf("Service health event-free time scan completed with %d results", len(rows))
 
-	return []plugins.ExternalPluginOutput{{
-		Metadata:    s.GetMetadata(),
-		SheetName:   "Service Issues",
-		Description: "Estimated Azure service health event-free time by subscription, region, and resource type over the last 90 days. Overlapping events are counted independently.",
-		Table:       table,
-	}}, nil
+	outputs[0].Table = table
+	return outputs, nil
+}
+
+// buildByServiceTable converts the by-service query result into a table with headers.
+func buildByServiceTable(result *graph.Result) [][]string {
+	table := [][]string{{"Subscription ID", "Impacted Service", "Region", "Event-Free %", "Events Count", "Impact Hours"}}
+	if result == nil || result.Data == nil {
+		return table
+	}
+	for _, row := range graph.UnmarshalRows[serviceEventFreeTimeRow](result.Data, "service health event-free time by service") {
+		table = append(table, []string{
+			row.SubscriptionID,
+			row.ImpactedService,
+			row.Region,
+			fmt.Sprintf("%.2f%%", row.PercentageOfTimeWithoutEvents),
+			strconv.FormatInt(row.Events, 10),
+			strconv.FormatFloat(row.TotalHours, 'f', 2, 64),
+		})
+	}
+	return table
 }
 
 // init registers the plugin automatically

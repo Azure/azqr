@@ -4,8 +4,11 @@
 package servicehealth
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
+	"github.com/Azure/azqr/internal/graph"
 	"github.com/Azure/azqr/internal/plugins"
 )
 
@@ -51,5 +54,56 @@ func TestPluginRegistration(t *testing.T) {
 	metadata := scanner.GetMetadata()
 	if metadata.Name != "service-health" {
 		t.Errorf("Expected registered plugin name 'service-health', got '%s'", metadata.Name)
+	}
+}
+
+func TestServiceHealthQueries(t *testing.T) {
+	tests := []struct {
+		name  string
+		query string
+		want  []string
+	}{
+		{"by resource type", serviceHealthQuery, []string{"'ServiceIssue'", "startswith 'Skipped'", "'False Positive'", "LastUpdateTime", "ago(90d)"}},
+		{"by service", serviceHealthByServiceQuery, []string{"'ServiceIssue'", "'False Positive'", "LastUpdateTime", "ImpactedService", "ago(90d)"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if strings.Contains(tt.query, "PlannedMaintenance") {
+				t.Error("plugin query must not count planned maintenance")
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(tt.query, want) {
+					t.Errorf("query does not contain %q", want)
+				}
+			}
+		})
+	}
+}
+
+func TestBuildByServiceTable(t *testing.T) {
+	tests := []struct {
+		name   string
+		result *graph.Result
+		want   [][]string
+	}{
+		{"nil result", nil, nil},
+		{
+			"one row",
+			&graph.Result{Data: []json.RawMessage{json.RawMessage(`{"subscriptionId":"sub","impactedService":"Storage","region":"westus2","percentageOfTimeWithoutEvents":99.6,"events":1,"totalHours":8.73}`)}},
+			[][]string{{"sub", "Storage", "westus2", "99.60%", "1", "8.73"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := buildByServiceTable(tt.result)
+			if len(got) != len(tt.want)+1 || len(got[0]) != 6 {
+				t.Fatalf("got %v, want header plus %v", got, tt.want)
+			}
+			for i, row := range tt.want {
+				if strings.Join(got[i+1], "|") != strings.Join(row, "|") {
+					t.Errorf("row %d = %v, want %v", i, got[i+1], row)
+				}
+			}
+		})
 	}
 }
