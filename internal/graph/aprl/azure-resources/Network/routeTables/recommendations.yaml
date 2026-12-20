@@ -1,0 +1,16 @@
+- description: Monitor changes in Route Tables with Azure Monitor
+  aprlGuid: 23b2dfc7-7e5d-9443-9f62-980ca621b561
+  recommendationTypeId: null
+  recommendationControl: MonitoringAndAlerting
+  recommendationImpact: Medium
+  recommendationResourceType: Microsoft.Network/routeTables
+  recommendationMetadataState: Active
+  longDescription: |
+    Create Alerts with Azure Monitor for operations like Create or Update Route Table to spot unauthorized/undesired changes in production resources. This setup aids in identifying improper routing changes, including efforts to evade firewalls or access resources from outside.
+  potentialBenefits: Enhanced security and change detection
+  pgVerified: true
+  automationAvailable: true
+  tags: []
+  learnMoreLink:
+    - name: Azure activity log - Azure Monitor | Microsoft Learn
+      url: "https://learn.microsoft.com/azure/azure-monitor/essentials/activity-log?tabs=powershell"

@@ -1,0 +1,8 @@
+// Azure Resource Graph Query
+// Returns AKS clusters where GitOps is not enabled
+resources
+|  where type == "microsoft.containerservice/managedclusters"
+|  extend gitops = tostring (parse_json(properties.addOnProfiles.gitops.enabled))
+|  where isempty(gitops)
+|  project recommendationId="5f3cbd68-692a-4121-988c-9770914859a9", name, id, tags, param1=strcat("gitopsEnabled: ", "false")
+

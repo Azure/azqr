@@ -1,0 +1,19 @@
+// Azure Resource Graph Query
+// Returns AKS clusters Node Pools that do not have any availability zones enabled or only use a single zone
+resources
+| where type =~ "Microsoft.ContainerService/managedClusters"
+| where location in~ ("australiaeast", "brazilsouth", "canadacentral", "centralindia", "centralus", "eastasia", "eastus", "eastus2", "francecentral", "germanywestcentral", "israelcentral", "italynorth", "japaneast", "japanwest", "koreacentral", "mexicocentral", "newzealandnorth", "northeurope", "norwayeast", "polandcentral", "qatarcentral", "southafricanorth", "southcentralus", "southeastasia", "spaincentral", "swedencentral", "switzerlandnorth", "uaenorth", "uksouth", "westeurope", "westus2", "westus3", "usgovvirginia", "chinanorth3")
+| project id, name, tags, location, pools = properties.agentPoolProfiles
+| mv-expand pool = pools
+| extend
+    numOfAvailabilityZones = iif(isnull(pool.availabilityZones), 0, array_length(pool.availabilityZones))
+| where numOfAvailabilityZones < 2
+| project
+    recommendationId = "4f63619f-5001-439c-bacb-8de891287727",
+    name=pool.name,
+    id=strcat(id,"/agentPools/",pool.name),
+    tags,
+    param1 = strcat("NodePoolName: ", pool.name),
+    param2 = strcat("Mode: ", pool.mode),
+    param3 = strcat("AvailabilityZones: ", iif(numOfAvailabilityZones == 0, "None", strcat("Zone ", strcat_array(pool.availabilityZones, ", ")))),
+    param4 = strcat("Location: ", location)

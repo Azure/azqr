@@ -1,0 +1,13 @@
+// Azure Resource Graph Query
+// Find Virtual Machine capacity reservations and their associated properties
+advisorresources
+| where properties.recommendationTypeId =~ '1670c0af-6536-4cbf-872f-152c91a51a80' // RecommendationID from Advisor
+| mv-expand resId = properties.resourceMetadata.resourceId
+| extend resId = tolower(tostring(resId))
+| project recId = properties.recommendationTypeId, resId
+| join kind=leftouter (
+    resources
+    | extend id = tolower(tostring(id))
+    | project id, name, tags, location, properties
+) on $left.resId == $right.id
+| project recommendationId = "302fda08-ee65-4fbe-a916-6dc0b33169c4", name , id = resId, tags,param1 = properties.hardwareProfile.vmSize, param2 = location

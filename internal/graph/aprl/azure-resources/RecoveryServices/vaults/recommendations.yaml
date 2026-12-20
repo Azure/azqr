@@ -1,0 +1,85 @@
+- description: Ensure static IP addresses in Site Recovery VM failover settings are available in failover subnet
+  aprlGuid: e93bb813-b356-48f3-9bdf-a06a0a6ba039
+  recommendationTypeId: null
+  recommendationControl: DisasterRecovery
+  recommendationImpact: High
+  recommendationResourceType: Microsoft.RecoveryServices/vaults
+  recommendationMetadataState: Active
+  longDescription: |
+    Ensure VM failover settings' static IP addresses are available in the failover subnet to maintain consistent IP assignment during failover, with the target VM receiving the same static IP if it's available or the next available IP otherwise. IP adjustments can be made in VM Network settings.
+  potentialBenefits: Smooth failover IP management
+  pgVerified: true
+  automationAvailable: false
+  tags: []
+  learnMoreLink:
+    - name: Setup network mapping for site recovery
+      url: "https://learn.microsoft.com/azure/site-recovery/azure-to-azure-network-mapping#set-up-ip-addressing-for-target-vms"
+
+- description: Validate VM functionality with a Site Recovery test failover to check performance at target
+  aprlGuid: 17e877f7-3a89-4205-8a24-0670de54ddcd
+  recommendationTypeId: 01c715f6-426a-47d3-87be-9f26e2ab2d8e
+  recommendationControl: DisasterRecovery
+  recommendationImpact: High
+  recommendationResourceType: Microsoft.Compute/virtualMachines
+  recommendationMetadataState: Active
+  longDescription: |
+    Perform a test failover to validate your BCDR strategy and ensure that your applications are functioning correctly in the target region without impacting your production environment. Test your Disaster Recovery plan periodically without any data loss or downtime, using test failovers.
+  potentialBenefits: Ensures BCDR plan accuracy and VM performance
+  pgVerified: true
+  automationAvailable: true
+  tags: []
+  learnMoreLink:
+    - name: Run a test failover
+      url: "https://learn.microsoft.com/azure/site-recovery/azure-to-azure-tutorial-dr-drill#run-a-test-failover"
+
+- description: Migrate from classic alerts to built-in Azure Monitor alerts for Azure Recovery Services Vaults
+  aprlGuid: 2912472d-0198-4bdc-aa90-37f145790edc
+  recommendationTypeId: null
+  recommendationControl: MonitoringAndAlerting
+  recommendationImpact: Medium
+  recommendationResourceType: Microsoft.RecoveryServices/vaults
+  recommendationMetadataState: Active
+  longDescription: |
+    Classic alerts for Recovery Services vaults in Azure Backup will be retired on 31 March 2026.
+  potentialBenefits: Enhanced, scalable, and consistent alerting.
+  pgVerified: true
+  automationAvailable: false
+  tags: []
+  learnMoreLink:
+    - name: Move to Azure monitor Alerts
+      url: "https://learn.microsoft.com/azure/backup/move-to-azure-monitor-alerts"
+
+- description: Enable Cross Region Restore for your GRS Recovery Services Vault
+  aprlGuid: 1549b91f-2ea0-4d4f-ba2a-4596becbe3de
+  recommendationTypeId: 9b1308f1-4c25-4347-a061-7cc5cd6a44ab
+  recommendationControl: DisasterRecovery
+  recommendationImpact: Medium
+  recommendationResourceType: Microsoft.RecoveryServices/vaults
+  recommendationMetadataState: Active
+  longDescription: |
+    Cross Region Restore enables the restoration of Azure VMs in a secondary, Azure paired region, facilitating drills for audit or compliance and allowing recovery of VMs or disks in the event of a primary region disaster. It is an opt-in feature available exclusively for GRS vaults.
+  potentialBenefits: Enhances disaster recovery capabilities
+  pgVerified: true
+  automationAvailable: true
+  tags: []
+  learnMoreLink:
+    - name: Set Cross Region Restore
+      url: "https://learn.microsoft.com/azure/backup/backup-create-recovery-services-vault#set-cross-region-restore"
+
+- description: Enable Soft Delete for Recovery Services Vaults in Azure Backup
+  aprlGuid: 9e39919b-78af-4a0b-b70f-c548dae97c25
+  recommendationTypeId: null
+  recommendationControl: DisasterRecovery
+  recommendationImpact: Medium
+  recommendationResourceType: Microsoft.RecoveryServices/vaults
+  recommendationMetadataState: Active
+  longDescription: |
+    With soft delete, if backup data is deleted, the backup data is retained for 14 additional days, allowing the recovery of that backup item with no data loss with no cost to you. Soft delete is enabled by default. Disabling this feature isn't recommended.
+  potentialBenefits: Enhances disaster recovery capabilities
+  pgVerified: false
+  automationAvailable: true
+  tags: []
+  learnMoreLink:
+    - name: Soft Delete for Azure Backup
+      url: "https://learn.microsoft.com/azure/backup/backup-azure-security-feature-cloud?tabs=azure-portal"
+

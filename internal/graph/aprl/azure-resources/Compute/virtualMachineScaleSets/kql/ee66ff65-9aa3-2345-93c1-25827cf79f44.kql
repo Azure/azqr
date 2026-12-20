@@ -1,0 +1,17 @@
+// Azure Resource Graph Query
+// Find VMSS instances (excluding VMSS Flex associated with standalone VMs) associated with autoscale settings when autoscale is disabled
+resources
+| where type == "microsoft.compute/virtualmachinescalesets"
+| where isempty(tostring(tags['aks-managed-poolName']))
+| where isnotempty(tostring(sku))
+| project name, id, tags
+| join kind=leftouter  (
+    resources
+    | where type == "microsoft.insights/autoscalesettings"
+    | where tostring(properties.targetResourceUri) contains "Microsoft.Compute/virtualMachineScaleSets"
+    | project id = tostring(properties.targetResourceUri), autoscalesettings = properties
+) on id
+| where isnull(autoscalesettings) or autoscalesettings.enabled == "false"
+| project recommendationId = "ee66ff65-9aa3-2345-93c1-25827cf79f44", name, id, tags, param1 = "autoscalesettings: Disabled"
+| order by id asc
+

@@ -1,0 +1,67 @@
+- description: Deploy Network Watcher in all regions where you have networking services
+  aprlGuid: 4e133bd0-8762-bc40-a95b-b29142427d73
+  recommendationTypeId: null
+  recommendationControl: MonitoringAndAlerting
+  recommendationImpact: Low
+  recommendationResourceType: Microsoft.Network/networkWatchers
+  recommendationMetadataState: Active
+  longDescription: |
+    Azure Network Watcher offers tools for monitoring, diagnosing, viewing metrics, and managing logs for IaaS resources. It helps maintain the health of VMs, VNets, application gateways, load balancers, but not for PaaS or Web analytics.
+  potentialBenefits: Enhanced monitoring and diagnostics for Azure IaaS
+  pgVerified: true
+  automationAvailable: false
+  tags: []
+  learnMoreLink:
+    - name: What is Azure Network Watcher?
+      url: "https://learn.microsoft.com/azure/network-watcher/network-watcher-overview"
+
+- description: Fix Flow Log configurations in Failed state or Disabled Status
+  aprlGuid: 22a769ed-0ecb-8b49-bafe-8f52e6373d9c
+  recommendationTypeId: null
+  recommendationControl: MonitoringAndAlerting
+  recommendationImpact: Low
+  recommendationResourceType: Microsoft.Network/networkWatchers/flowlogs
+  recommendationMetadataState: Active
+  longDescription: |
+    Network security group flow logging is a feature of Azure Network Watcher that logs IP traffic info through a network security group. If in Failed state, monitoring data from the associated resource is not collected.
+  potentialBenefits: Ensures IP traffic logging
+  pgVerified: true
+  automationAvailable: true
+  tags: []
+  learnMoreLink:
+    - name: Manage NSG flow logs using the Azure portal
+      url: "https://learn.microsoft.com/azure/network-watcher/nsg-flow-logging"
+
+- description: Configure Network Watcher Connection monitor
+  aprlGuid: 1e28bbc1-1eb7-486f-8d7f-93943f40219c
+  recommendationTypeId: null
+  recommendationControl: MonitoringAndAlerting
+  recommendationImpact: Medium
+  recommendationResourceType: Microsoft.Network/networkWatchers
+  recommendationMetadataState: Active
+  longDescription: |
+    Improves monitoring for Azure and Hybrid connectivity
+  potentialBenefits: Improves monitoring for Azure and Hybrid connectivity
+  pgVerified: true
+  automationAvailable: false
+  tags: []
+  learnMoreLink:
+    - name: Connection monitor overview
+      url: "https://learn.microsoft.com/azure/network-watcher/connection-monitor-overview"
+
+- description: Enable traffic analytics in Virtual Network Flow Logs configuration
+  aprlGuid: bf0b7dbd-016d-458c-af99-70fcb03ad451
+  recommendationTypeId: null
+  recommendationControl: MonitoringAndAlerting
+  recommendationImpact: Medium
+  recommendationResourceType: Microsoft.Network/networkWatchers/flowlogs
+  recommendationMetadataState: Active
+  longDescription: |
+    Improves monitoring, security and troubleshooting for Azure and Hybrid connectivity
+  potentialBenefits: Improves monitoring, security and troubleshooting.
+  pgVerified: true
+  automationAvailable: false
+  tags: []
+  learnMoreLink:
+    - name: Network Watcher traffic analytics
+      url: "https://learn.microsoft.com/azure/network-watcher/traffic-analytics"

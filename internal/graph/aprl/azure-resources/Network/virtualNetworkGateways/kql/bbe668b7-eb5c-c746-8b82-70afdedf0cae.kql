@@ -1,0 +1,13 @@
+// Azure Resource Graph Query
+// For all VNGs of type ExpressRoute, show all that are not zone redundant (Zonal or Regional)
+advisorresources
+| where properties.recommendationTypeId =~ 'c9af1ef6-55bc-48af-bfe4-2c80490159f8' // RecommendationID from Advisor
+| mv-expand resId = properties.resourceMetadata.resourceId
+| extend resId = tostring(resId)
+| project recId = properties.recommendationTypeId, resId
+| join kind=leftouter (
+    resources
+    | extend id = tostring(id)
+    | project id, name, tags, location, properties
+) on $left.resId == $right.id
+| project recommendationId = "bbe668b7-eb5c-c746-8b82-70afdedf0cae", name , id = resId, tags, param1 = strcat("sku-tier: ", properties.sku.tier), param2 = location,param3 = "Non Zone-Redundant GW"
