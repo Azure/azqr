@@ -318,6 +318,9 @@ Analyzes Azure service health events to determine the percentage of time resourc
 
 **Key Features**:
 - Correlates resolved `ServiceIssue` events (and their impacted-resource associations) with the full resource inventory via Azure Resource Graph
+- Uses confirmed impact for the resource-type sheet: the impacted resources Azure lists for an event (rows Azure marked as skipped are ignored). Planned maintenance and events tagged `False Positive` are never counted
+- Adds a **Service Issues by Service** sheet at the grain Azure reports service issues: subscription, impacted service and region (limited to regions where the subscription has resources), because Azure often lists no impacted resources for service issues
+- When a resolved event reports no mitigation time, its last update time is used as the end of impact
 - Computes an event-free percentage per resource, capped to the 90-day (2,160-hour) window to account for overlapping events, then averages within each (subscription, region, resource type) bucket
 - Reports total distinct event counts and the number of affected resources per bucket
 - Results are sorted worst-first (lowest event-free percentage first)
@@ -329,8 +332,8 @@ Analyzes Azure service health events to determine the percentage of time resourc
 - Prioritizing resiliency investments based on historical impact
 
 **Output Columns**:
-- Subscription ID, Target Region, Target Resource Type
-- Percentage Without Events, Events Count, Affected Resources
+- Service Issues: Subscription ID, Target Region, Target Resource Type, Estimated Event-Free %, Events Count, Affected Resources
+- Service Issues by Service: Subscription ID, Impacted Service, Region, Event-Free %, Events Count, Impact Hours
 
 **Data Source**: Azure Resource Graph (`servicehealthresources` table, last 90 days)
 

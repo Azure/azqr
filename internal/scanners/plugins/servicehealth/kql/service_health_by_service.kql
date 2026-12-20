@@ -1,0 +1,30 @@
+// Event-free % per (subscription, impacted service, region) over the last 90 days, at the
+// grain Azure reports service issues: resolved ServiceIssue events notified to a subscription,
+// expanded by impacted service and region. Regions are limited to those where the subscription
+// has at least one resource. Events tagged 'False Positive' are excluded. Durations are clipped
+// to the window, summed and capped at the window. Overlapping events are counted independently.
+servicehealthresources
+| where type =~ 'Microsoft.ResourceHealth/events'
+    and properties.Status == 'Resolved' and properties.EventType == 'ServiceIssue'
+    and not(set_has_element(properties.EventTags, 'False Positive'))
+| extend eventId = tolower(tostring(id)), subscriptionId = tostring(subscriptionId),
+    impactStart = todatetime(tostring(properties.ImpactStartTime)),
+    mitigation = todatetime(tostring(properties.ImpactMitigationTime)), lastUpdate = todatetime(tostring(properties.LastUpdateTime))
+// Some resolved events report ImpactMitigationTime as 0; fall back to LastUpdateTime.
+| extend impactMitigation = iff(mitigation > impactStart, mitigation, lastUpdate)
+| where isnotnull(impactMitigation) and impactMitigation >= impactStart and impactStart < now() and impactMitigation >= ago(90d)
+| extend durationHours = max_of(0.0, (min_of(impactMitigation, now()) - max_of(impactStart, ago(90d))) / 1h)
+| mv-expand impactItem = properties.Impact
+| mv-expand regionItem = impactItem.ImpactedRegions
+| project eventId, subscriptionId, durationHours,
+    impactedService = tostring(impactItem.ImpactedService),
+    region = tolower(replace_string(tostring(regionItem.ImpactedRegion), ' ', ''))
+| join kind=inner (
+    resources
+    | summarize by subscriptionId = tostring(subscriptionId), region = tolower(replace_string(tostring(location), ' ', ''))
+) on subscriptionId, region
+| summarize durationHours = max(durationHours) by subscriptionId, impactedService, region, eventId
+| summarize totalHours = round(sum(durationHours), 2), events = dcount(eventId) by subscriptionId, impactedService, region
+| extend percentageOfTimeWithoutEvents = max_of(0.0, round((2160.0 - min_of(2160.0, totalHours)) * 100 / 2160.0, 2))
+| project subscriptionId, impactedService, region, percentageOfTimeWithoutEvents, events, totalHours
+| order by percentageOfTimeWithoutEvents asc, subscriptionId asc, impactedService asc, region asc

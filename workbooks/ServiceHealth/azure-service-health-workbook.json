@@ -107,7 +107,7 @@
               "durationMs": 86400000
             },
             "defaultValue": [
-              "value::all"
+              "ServiceIssue"
             ],
             "queryType": 1,
             "resourceType": "microsoft.resourcegraph/resources"
@@ -156,7 +156,7 @@
           {
             "type": 1,
             "content": {
-              "json": "### README - DISCLAIMER\r\n\r\n⚠️ **IMPORTANT: This workbook does NOT represent Service Level Indicators (SLIs), Service Level Objectives (SLOs), or Service Level Agreement (SLA) compliance metrics.**\r\n\r\n#### What This Report Shows\r\n\r\nThis workbook displays the **Estimated Event-Free %** metric, which estimates the percentage of time that customer Azure resources were **not affected** by:\r\n- Service Issue events (Azure platform incidents)\r\n- Planned Maintenance events\r\n\r\n#### What This Report Does NOT Show\r\n\r\n- **Not an SLI**: These metrics are not Service Level Indicators. They do not measure actual service availability, performance, or quality.\r\n- **Not SLO/SLA Compliance**: This data does not reflect whether services met their Service Level Objectives or Service Level Agreement commitments.\r\n- **Not Service Availability**: A resource showing 100% time without events does not mean it was available 100% of the time. It only means it was not impacted by reported Service Health events.\r\n- **Not All Outages**: This only tracks Azure Service Health events. It does not include:\r\n  - Application-level failures\r\n  - Customer-caused outages\r\n  - Network connectivity issues outside Azure\r\n  - Issues not reported through Service Health\r\n\r\n#### How to Interpret the Data\r\n\r\nThe **Estimated Event-Free %** metric is calculated based on:\r\n1. Resolved Service Health events (Service Issues and Planned Maintenance) within the selected time range\r\n2. The duration each event impacted specific Azure resources\r\n3. Resources with no Service Health impact show 100%\r\n\r\n**Calculation limitation:** Overlapping events are counted independently. Concurrent events affecting the same resource can therefore understate the estimated event-free percentage.\r\n\r\n**Use this workbook to:**\r\n- Understand which resource types were most frequently affected by Azure Service Health events\r\n- Identify patterns in service disruptions across subscriptions and regions\r\n- Assess the impact of Azure platform events on your resources\r\n\r\n**Do NOT use this workbook to:**\r\n- Measure actual service availability or uptime\r\n- Validate SLA compliance\r\n- Make decisions based solely on these metrics without considering actual service performance data\r\n\r\n---\r\n\r\n#### Support Disclaimer\r\n\r\n**This sample workbook is not supported under any Microsoft standard support program or service.** This sample workbook and scripts are provided AS IS without warranty of any kind. Microsoft further disclaims all implied warranties including, without limitation, any implied warranties of merchantability or of fitness for a particular purpose. The entire risk arising out of the use or performance of the sample scripts and documentation remains with you. In no event shall Microsoft, its authors, or anyone else involved in the creation, production, or delivery of the scripts be liable for any damages whatsoever (including, without limitation, damages for loss of business profits, business interruption, loss of business information, or other pecuniary loss) arising out of the use of or inability to use the sample scripts or documentation, even if Microsoft has been advised of the possibility of such damages."
+              "json": "### README - DISCLAIMER\r\n\r\n⚠️ **IMPORTANT: This workbook does NOT represent Service Level Indicators (SLIs), Service Level Objectives (SLOs), or Service Level Agreement (SLA) compliance metrics.**\r\n\r\n#### What This Report Shows\r\n\r\nThis workbook displays the **Estimated Event-Free %** metric, which estimates the percentage of time that customer Azure resources were **not affected** by:\r\n- Service Issue events (Azure platform incidents), the default\r\n- Any other event type selected in the **EventType** parameter (for example Planned Maintenance). Planned Maintenance is counted only when selected.\r\n\r\n#### What This Report Does NOT Show\r\n\r\n- **Not an SLI**: These metrics are not Service Level Indicators. They do not measure actual service availability, performance, or quality.\r\n- **Not SLO/SLA Compliance**: This data does not reflect whether services met their Service Level Objectives or Service Level Agreement commitments.\r\n- **Not Service Availability**: A resource showing 100% time without events does not mean it was available 100% of the time. It only means it was not impacted by reported Service Health events.\r\n- **Not All Outages**: This only tracks Azure Service Health events. It does not include:\r\n  - Application-level failures\r\n  - Customer-caused outages\r\n  - Network connectivity issues outside Azure\r\n  - Issues not reported through Service Health\r\n\r\n#### How to Interpret the Data\r\n\r\nThe **Estimated Event-Free %** metric is calculated based on:\r\n1. Service Health events with the selected **Status** and **EventType** whose impact overlaps the selected time range. Only the part of an event inside the time range is counted. Events tagged *False Positive* are excluded. When a resolved event reports no mitigation time, its last update time is used as the end.\r\n2. **By resource type** views use confirmed impact only: the impacted resources Azure lists for an event (rows Azure marked as *Skipped* are ignored). Azure often lists no impacted resources for service issues; those events do not lower the resource type percentages.\r\n3. **By impacted service** view uses the grain Azure reports service issues at: the subscription that received the event, the impacted service and each impacted region where that subscription has resources.\r\n4. Resources with no confirmed Service Health impact show 100%\r\n\r\n**Calculation limitation:** Overlapping events are counted independently. Concurrent events affecting the same resource can therefore understate the estimated event-free percentage.\r\n\r\n**Use this workbook to:**\r\n- Understand which resource types were most frequently affected by Azure Service Health events\r\n- Identify patterns in service disruptions across subscriptions and regions\r\n- Assess the impact of Azure platform events on your resources\r\n\r\n**Do NOT use this workbook to:**\r\n- Measure actual service availability or uptime\r\n- Validate SLA compliance\r\n- Make decisions based solely on these metrics without considering actual service performance data\r\n\r\n---\r\n\r\n#### Support Disclaimer\r\n\r\n**This sample workbook is not supported under any Microsoft standard support program or service.** This sample workbook and scripts are provided AS IS without warranty of any kind. Microsoft further disclaims all implied warranties including, without limitation, any implied warranties of merchantability or of fitness for a particular purpose. The entire risk arising out of the use or performance of the sample scripts and documentation remains with you. In no event shall Microsoft, its authors, or anyone else involved in the creation, production, or delivery of the scripts be liable for any damages whatsoever (including, without limitation, damages for loss of business profits, business interruption, loss of business information, or other pecuniary loss) arising out of the use of or inability to use the sample scripts or documentation, even if Microsoft has been advised of the possibility of such damages."
             },
             "name": "text - 0"
           }
@@ -182,7 +182,7 @@
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "servicehealthresources\r\n| where type =~ 'Microsoft.ResourceHealth/events'\r\n  and properties.Status in ({Status})\r\n  and properties.EventType in ({EventType})\r\n  and todatetime(properties.ImpactStartTime) < todatetime('{TimeRange:end}')\r\n  and (isempty(tostring(properties.ImpactMitigationTime)) or todatetime(properties.ImpactMitigationTime) >= todatetime('{TimeRange:start}'))\r\n| extend\r\n    eventTrackingId  = tostring(id),\r\n    impactStart      = todatetime(tostring(properties.ImpactStartTime)),\r\n    impactMitigation = todatetime(tostring(properties.ImpactMitigationTime))\r\n| where isnotnull(impactMitigation) and impactMitigation >= impactStart\r\n| extend clippedStart  = max_of(impactStart, todatetime('{TimeRange:start}'))\r\n| extend clippedEnd    = min_of(impactMitigation, todatetime('{TimeRange:end}'))\r\n| extend durationHours = max_of(0.0, round((clippedEnd - clippedStart) / 1h, 3))\r\n| extend windowHours   = max_of(1.0, (todatetime('{TimeRange:end}') - todatetime('{TimeRange:start}')) / 1h)\r\n| join kind=inner (\r\n    servicehealthresources\r\n    | where type == 'microsoft.resourcehealth/events/impactedresources'\r\n    | extend eventTrackingId = tostring(split(id, '/impactedResources/')[0])\r\n    | extend p = parse_json(properties)\r\n    | project eventTrackingId,\r\n              targetResourceId   = tostring(p.targetResourceId),\r\n              targetResourceType = tostring(p.targetResourceType)\r\n) on $left.eventTrackingId == $right.eventTrackingId\r\n| project targetResourceId, targetResourceType, durationHours, windowHours\r\n| summarize totalDurationHours = sum(durationHours), windowHours = any(windowHours)\r\n    by targetResourceId, targetResourceType\r\n| extend totalDurationHours = min_of(windowHours, totalDurationHours)\r\n| extend percentageOfTimeWithoutEvents = max_of(0.0, round((windowHours - totalDurationHours) * 100 / windowHours, 3))\r\n| project targetResourceId, targetResourceType, percentageOfTimeWithoutEvents\r\n| union (\r\n    resources\r\n    | project targetResourceId = tostring(id), targetResourceType = tostring(type)\r\n    | join kind=leftouter (\r\n        servicehealthresources\r\n        | where type == 'microsoft.resourcehealth/events/impactedresources'\r\n        | extend p = parse_json(properties)\r\n        | project targetResourceId = tostring(p.targetResourceId)\r\n        | distinct targetResourceId\r\n    ) on targetResourceId\r\n    | where isempty(targetResourceId1)\r\n    | project targetResourceId, targetResourceType,\r\n        percentageOfTimeWithoutEvents = toreal(100)\r\n)\r\n| summarize\r\n    percentageOfTimeWithoutEvents = round(avg(percentageOfTimeWithoutEvents), 2),\r\n    AffectedResources             = countif(percentageOfTimeWithoutEvents < 100)\r\n    by targetResourceType\r\n| join kind=leftouter (\r\n    servicehealthresources\r\n    | where type =~ 'Microsoft.ResourceHealth/events'\r\n      and properties.Status in ({Status})\r\n      and properties.EventType in ({EventType})\r\n    | extend eventId = tostring(id)\r\n    | join kind=inner (\r\n        servicehealthresources\r\n        | where type == 'microsoft.resourcehealth/events/impactedresources'\r\n        | extend eventId = tostring(split(id, '/impactedResources/')[0])\r\n        | extend p = parse_json(properties)\r\n        | project eventId, targetResourceType = tostring(p.targetResourceType)\r\n    ) on eventId\r\n    | summarize events = dcount(eventId) by targetResourceType\r\n) on targetResourceType\r\n| project\r\n    targetResourceType,\r\n    percentageOfTimeWithoutEvents,\r\n    events        = coalesce(events, 0),\r\n    AffectedResources\r\n| order by percentageOfTimeWithoutEvents asc, targetResourceType asc\r\n ",
+              "query": "resources\r\n| project rid = tolower(tostring(id)), subscriptionId = tostring(subscriptionId),\r\n    region = tolower(replace_string(tostring(location), ' ', '')), rtype = tolower(tostring(type))\r\n| join kind=leftouter (\r\n    servicehealthresources\r\n    | extend eventId = tolower(tostring(split(tolower(id), '/impactedresources/')[0]))\r\n    | summarize props = take_anyif(properties, type =~ 'Microsoft.ResourceHealth/events'),\r\n        impacted = make_set_if(tolower(tostring(properties.targetResourceId)), type =~ 'Microsoft.ResourceHealth/events/impactedResources' and not(tostring(properties.status) startswith 'Skipped')),\r\n        subId = take_any(subscriptionId)\r\n        by eventId\r\n    | where props.Status in ({Status}) and props.EventType in ({EventType}) and not(set_has_element(props.EventTags, 'False Positive'))\r\n    | extend impactStart = todatetime(tostring(props.ImpactStartTime)),\r\n        mitigation = todatetime(tostring(props.ImpactMitigationTime)), lastUpdate = todatetime(tostring(props.LastUpdateTime)),\r\n        windowStart = todatetime('{TimeRange:startISO}'), windowEnd = todatetime('{TimeRange:endISO}')\r\n    | extend impactMitigation = iff(mitigation > impactStart, mitigation, lastUpdate)\r\n    | where isnotnull(impactMitigation) and impactMitigation >= impactStart and impactStart < windowEnd and impactMitigation >= windowStart\r\n    | extend windowHours = max_of(1.0, (windowEnd - windowStart) / 1h)\r\n    | extend durationHours = max_of(0.0, (min_of(impactMitigation, windowEnd) - max_of(impactStart, windowStart)) / 1h)\r\n    | mv-expand rid = impacted to typeof(string)\r\n    | project rid, eventId, durationHours, windowHours\r\n) on rid\r\n| summarize totalHours = sum(durationHours), windowHours = max(windowHours), evs = make_set_if(eventId, isnotempty(eventId)) by rid, subscriptionId, region, rtype\r\n| extend pct = iff(totalHours > 0, max_of(0.0, round((windowHours - min_of(windowHours, totalHours)) * 100 / windowHours, 3)), 100.0)\r\n| extend evs = iff(array_length(evs) == 0, dynamic(['']), evs)\r\n| summarize pctAvg = avg(pct), affectedResources = countif(pct < 100), evl = make_set(evs) by rtype\r\n| mv-expand evl\r\n| mv-expand ev = evl to typeof(string)\r\n| summarize percentageOfTimeWithoutEvents = round(any(pctAvg), 2), affectedResources = any(affectedResources), events = dcountif(ev, isnotempty(ev))\r\n    by targetResourceType = rtype\r\n| order by percentageOfTimeWithoutEvents asc, targetResourceType asc",
               "size": 0,
               "showAnalytics": true,
               "title": "Estimated Event-Free % by resource type",
@@ -291,7 +291,7 @@
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "servicehealthresources\r\n| where type =~ 'Microsoft.ResourceHealth/events'\r\n  and properties.Status in ({Status})\r\n  and properties.EventType in ({EventType})\r\n  and todatetime(properties.ImpactStartTime) < todatetime('{TimeRange:end}')\r\n  and (isempty(tostring(properties.ImpactMitigationTime)) or todatetime(properties.ImpactMitigationTime) >= todatetime('{TimeRange:start}'))\r\n| extend\r\n    eventTrackingId  = tostring(id),\r\n    subscriptionId   = tostring(subscriptionId),\r\n    impactStart      = todatetime(tostring(properties.ImpactStartTime)),\r\n    impactMitigation = todatetime(tostring(properties.ImpactMitigationTime))\r\n| where isnotnull(impactMitigation) and impactMitigation >= impactStart\r\n| extend clippedStart  = max_of(impactStart, todatetime('{TimeRange:start}'))\r\n| extend clippedEnd    = min_of(impactMitigation, todatetime('{TimeRange:end}'))\r\n| extend durationHours = max_of(0.0, round((clippedEnd - clippedStart) / 1h, 3))\r\n| extend windowHours   = max_of(1.0, (todatetime('{TimeRange:end}') - todatetime('{TimeRange:start}')) / 1h)\r\n| join kind=inner (\r\n    servicehealthresources\r\n    | where type == 'microsoft.resourcehealth/events/impactedresources'\r\n    | extend eventTrackingId = tostring(split(id, '/impactedResources/')[0])\r\n    | extend p = parse_json(properties)\r\n    | project eventTrackingId,\r\n              targetResourceId   = tostring(p.targetResourceId),\r\n              targetResourceType = tostring(p.targetResourceType),\r\n              targetRegion       = tostring(p.targetRegion)\r\n) on $left.eventTrackingId == $right.eventTrackingId\r\n| project subscriptionId, targetRegion, targetResourceId, targetResourceType, durationHours, windowHours\r\n| summarize totalDurationHours = sum(durationHours), windowHours = any(windowHours)\r\n    by targetResourceId, subscriptionId, targetRegion, targetResourceType\r\n| extend totalDurationHours = min_of(windowHours, totalDurationHours)\r\n| extend percentageOfTimeWithoutEvents = max_of(0.0, round((windowHours - totalDurationHours) * 100 / windowHours, 3))\r\n| project subscriptionId, targetRegion, targetResourceId, targetResourceType, percentageOfTimeWithoutEvents\r\n| union (\r\n    resources\r\n    | project subscriptionId = tostring(subscriptionId), targetRegion = tostring(location),\r\n              targetResourceId = tostring(id), targetResourceType = tostring(type)\r\n    | join kind=leftouter (\r\n        servicehealthresources\r\n        | where type == 'microsoft.resourcehealth/events/impactedresources'\r\n        | extend p = parse_json(properties)\r\n        | project targetResourceId = tostring(p.targetResourceId)\r\n        | distinct targetResourceId\r\n    ) on targetResourceId\r\n    | where isempty(targetResourceId1)\r\n    | project subscriptionId, targetRegion, targetResourceId, targetResourceType,\r\n        percentageOfTimeWithoutEvents = toreal(100)\r\n)\r\n| summarize\r\n    percentageOfTimeWithoutEvents = round(avg(percentageOfTimeWithoutEvents), 2),\r\n    affectedResources             = countif(percentageOfTimeWithoutEvents < 100)\r\n    by subscriptionId, targetRegion, targetResourceType\r\n| join kind=leftouter (\r\n    servicehealthresources\r\n    | where type =~ 'Microsoft.ResourceHealth/events'\r\n      and properties.Status in ({Status})\r\n      and properties.EventType in ({EventType})\r\n    | extend eventId = tostring(id), subscriptionId = tostring(subscriptionId)\r\n    | join kind=inner (\r\n        servicehealthresources\r\n        | where type == 'microsoft.resourcehealth/events/impactedresources'\r\n        | extend eventId = tostring(split(id, '/impactedResources/')[0])\r\n        | extend p = parse_json(properties)\r\n        | project eventId, targetResourceType = tostring(p.targetResourceType),\r\n                  targetRegion = tostring(p.targetRegion)\r\n    ) on eventId\r\n    | summarize events = dcount(eventId) by subscriptionId, targetRegion, targetResourceType\r\n) on subscriptionId, targetRegion, targetResourceType\r\n| project\r\n    subscriptionId,\r\n    targetRegion,\r\n    targetResourceType,\r\n    percentageOfTimeWithoutEvents,\r\n    events            = coalesce(events, 0),\r\n    affectedResources\r\n| order by percentageOfTimeWithoutEvents asc, targetResourceType asc\r\n ",
+              "query": "resources\r\n| project rid = tolower(tostring(id)), subscriptionId = tostring(subscriptionId),\r\n    region = tolower(replace_string(tostring(location), ' ', '')), rtype = tolower(tostring(type))\r\n| join kind=leftouter (\r\n    servicehealthresources\r\n    | extend eventId = tolower(tostring(split(tolower(id), '/impactedresources/')[0]))\r\n    | summarize props = take_anyif(properties, type =~ 'Microsoft.ResourceHealth/events'),\r\n        impacted = make_set_if(tolower(tostring(properties.targetResourceId)), type =~ 'Microsoft.ResourceHealth/events/impactedResources' and not(tostring(properties.status) startswith 'Skipped')),\r\n        subId = take_any(subscriptionId)\r\n        by eventId\r\n    | where props.Status in ({Status}) and props.EventType in ({EventType}) and not(set_has_element(props.EventTags, 'False Positive'))\r\n    | extend impactStart = todatetime(tostring(props.ImpactStartTime)),\r\n        mitigation = todatetime(tostring(props.ImpactMitigationTime)), lastUpdate = todatetime(tostring(props.LastUpdateTime)),\r\n        windowStart = todatetime('{TimeRange:startISO}'), windowEnd = todatetime('{TimeRange:endISO}')\r\n    | extend impactMitigation = iff(mitigation > impactStart, mitigation, lastUpdate)\r\n    | where isnotnull(impactMitigation) and impactMitigation >= impactStart and impactStart < windowEnd and impactMitigation >= windowStart\r\n    | extend windowHours = max_of(1.0, (windowEnd - windowStart) / 1h)\r\n    | extend durationHours = max_of(0.0, (min_of(impactMitigation, windowEnd) - max_of(impactStart, windowStart)) / 1h)\r\n    | mv-expand rid = impacted to typeof(string)\r\n    | project rid, eventId, durationHours, windowHours\r\n) on rid\r\n| summarize totalHours = sum(durationHours), windowHours = max(windowHours), evs = make_set_if(eventId, isnotempty(eventId)) by rid, subscriptionId, region, rtype\r\n| extend pct = iff(totalHours > 0, max_of(0.0, round((windowHours - min_of(windowHours, totalHours)) * 100 / windowHours, 3)), 100.0)\r\n| extend evs = iff(array_length(evs) == 0, dynamic(['']), evs)\r\n| summarize pctAvg = avg(pct), affectedResources = countif(pct < 100), evl = make_set(evs) by subscriptionId, region, rtype\r\n| mv-expand evl\r\n| mv-expand ev = evl to typeof(string)\r\n| summarize percentageOfTimeWithoutEvents = round(any(pctAvg), 2), affectedResources = any(affectedResources), events = dcountif(ev, isnotempty(ev))\r\n    by subscriptionId, targetRegion = region, targetResourceType = rtype\r\n| order by percentageOfTimeWithoutEvents asc, subscriptionId asc, targetRegion asc, targetResourceType asc",
               "size": 0,
               "showAnalytics": true,
               "title": "Estimated Event-Free % by subscription, region and resource type",
@@ -396,6 +396,111 @@
             "styleSettings": {
               "showBorder": true
             }
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "servicehealthresources\r\n| extend eventId = tolower(tostring(split(tolower(id), '/impactedresources/')[0]))\r\n| summarize props = take_anyif(properties, type =~ 'Microsoft.ResourceHealth/events'),\r\n    impacted = make_set_if(tolower(tostring(properties.targetResourceId)), type =~ 'Microsoft.ResourceHealth/events/impactedResources' and not(tostring(properties.status) startswith 'Skipped')),\r\n    subId = take_any(subscriptionId)\r\n    by eventId\r\n| where props.Status in ({Status}) and props.EventType in ({EventType}) and not(set_has_element(props.EventTags, 'False Positive'))\r\n| extend impactStart = todatetime(tostring(props.ImpactStartTime)),\r\n    mitigation = todatetime(tostring(props.ImpactMitigationTime)), lastUpdate = todatetime(tostring(props.LastUpdateTime)),\r\n    windowStart = todatetime('{TimeRange:startISO}'), windowEnd = todatetime('{TimeRange:endISO}')\r\n| extend impactMitigation = iff(mitigation > impactStart, mitigation, lastUpdate)\r\n| where isnotnull(impactMitigation) and impactMitigation >= impactStart and impactStart < windowEnd and impactMitigation >= windowStart\r\n| extend windowHours = max_of(1.0, (windowEnd - windowStart) / 1h)\r\n| extend durationHours = max_of(0.0, (min_of(impactMitigation, windowEnd) - max_of(impactStart, windowStart)) / 1h)\r\n| mv-expand impactItem = props.Impact\r\n| mv-expand regionItem = impactItem.ImpactedRegions\r\n| extend subscriptionId = tostring(subId), impactedService = tostring(impactItem.ImpactedService),\r\nregion = tolower(replace_string(tostring(regionItem.ImpactedRegion), ' ', ''))\r\n| join kind=inner (\r\n    resources\r\n| summarize by subscriptionId = tostring(subscriptionId), region = tolower(replace_string(tostring(location), ' ', ''))\r\n) on subscriptionId, region\r\n| summarize durationHours = max(durationHours), windowHours = max(windowHours) by subscriptionId, impactedService, region, eventId\r\n| summarize totalHours = round(sum(durationHours), 2), windowHours = max(windowHours), events = dcount(eventId) by subscriptionId, impactedService, region\r\n| extend percentageOfTimeWithoutEvents = max_of(0.0, round((windowHours - min_of(windowHours, totalHours)) * 100 / windowHours, 2))\r\n| project subscriptionId, impactedService, region, percentageOfTimeWithoutEvents, events, totalHours\r\n| order by percentageOfTimeWithoutEvents asc, subscriptionId asc, impactedService asc, region asc",
+              "size": 0,
+              "showAnalytics": true,
+              "title": "Event-Free % by subscription, impacted service and region",
+              "showExportToExcel": true,
+              "queryType": 1,
+              "resourceType": "microsoft.resources/tenants",
+              "crossComponentResources": [
+                "value::tenant"
+              ],
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "subscriptionId",
+                    "formatter": 15,
+                    "formatOptions": {
+                      "linkTarget": null,
+                      "showIcon": true
+                    }
+                  },
+                  {
+                    "columnMatch": "percentageOfTimeWithoutEvents",
+                    "formatter": 8,
+                    "formatOptions": {
+                      "min": 75,
+                      "palette": "redGreen",
+                      "compositeBarSettings": {
+                        "labelText": "",
+                        "columnSettings": []
+                      },
+                      "customColumnWidthSetting": "30ch"
+                    },
+                    "numberFormat": {
+                      "unit": 1,
+                      "options": {
+                        "style": "decimal"
+                      }
+                    }
+                  },
+                  {
+                    "columnMatch": "events",
+                    "formatter": 4,
+                    "formatOptions": {
+                      "palette": "lightBlue",
+                      "customColumnWidthSetting": "25ch"
+                    }
+                  },
+                  {
+                    "columnMatch": "region",
+                    "formatter": 17,
+                    "formatOptions": {
+                      "customColumnWidthSetting": "20ch"
+                    }
+                  },
+                  {
+                    "columnMatch": "totalHours",
+                    "formatter": 0,
+                    "numberFormat": {
+                      "unit": 26,
+                      "options": {
+                        "style": "decimal",
+                        "maximumFractionDigits": 2
+                      }
+                    }
+                  }
+                ],
+                "rowLimit": 500,
+                "labelSettings": [
+                  {
+                    "columnId": "subscriptionId",
+                    "label": "Subscription"
+                  },
+                  {
+                    "columnId": "impactedService",
+                    "label": "Impacted Service"
+                  },
+                  {
+                    "columnId": "region",
+                    "label": "Region"
+                  },
+                  {
+                    "columnId": "percentageOfTimeWithoutEvents",
+                    "label": "Event-Free %"
+                  },
+                  {
+                    "columnId": "events",
+                    "label": "Events"
+                  },
+                  {
+                    "columnId": "totalHours",
+                    "label": "Impact Hours"
+                  }
+                ]
+              },
+              "skipQueryValidation": true
+            },
+            "name": "query - by service",
+            "styleSettings": {
+              "showBorder": true
+            }
           }
         ]
       },
@@ -419,7 +524,7 @@
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "servicehealthresources\r\n| where type =~ 'Microsoft.ResourceHealth/events'\r\n  and properties.Status in ({Status})\r\n  and properties.EventType in ({EventType})\r\n  and todatetime(properties.ImpactStartTime) >= todatetime('{TimeRange:start}')\r\n  and todatetime(properties.ImpactStartTime) < todatetime('{TimeRange:end}')\r\n| extend\r\n    eventTrackingId   = tostring(id),\r\n    eventType         = tostring(properties.EventType),\r\n    status            = tostring(properties.Status),\r\n    subscriptionId    = tostring(subscriptionId),\r\n    impactStart       = todatetime(tostring(properties.ImpactStartTime)),\r\n    impactMitigation  = todatetime(tostring(properties.ImpactMitigationTime)),\r\n    impacts           = todynamic(properties.Impact),\r\n    summary           = tostring(properties.Summary)\r\n| extend timeRangeStart = todatetime('{TimeRange:start}')\r\n| extend timeRangeEnd = todatetime('{TimeRange:end}')\r\n| extend timeRangeDuration = timeRangeEnd - timeRangeStart\r\n| extend timeRangeHours = timeRangeDuration / 1h\r\n| extend duration = impactMitigation - impactStart\r\n| extend durationHours = round(duration / 1h, 3)\r\n| extend percentageOfTimeWithoutEvents = round((timeRangeHours - durationHours) * 100 / timeRangeHours, 3)\r\n// --- expand by service, then by region\r\n| mv-expand ImpactItem = impacts\r\n| extend\r\n    impactedService = tostring(ImpactItem.ImpactedService),\r\n    ImpactedRegions = todynamic(ImpactItem.ImpactedRegions)\r\n| mv-expand RegionItem = ImpactedRegions\r\n| extend\r\n    impactedRegion = tostring(RegionItem.ImpactedRegion),\r\n    regionStatus   = tostring(RegionItem.Status)\r\n| extend normRegion = tolower(replace(\" \", \"\", impactedRegion))\r\n| join kind=innerunique   (\r\nservicehealthresources\r\n| where type == 'microsoft.resourcehealth/events/impactedresources'\r\n| extend eventTrackingId = split(id, \"/impactedResources/\")[0]\r\n| extend p = parse_json(properties)\r\n| project\r\n    eventTrackingId = tostring(eventTrackingId),\r\n    targetResourceId = tostring(p.targetResourceId),\r\n    targetResourceType = tostring(p.targetResourceType),\r\n    resourceName     = tostring(p.resourceName),\r\n    resourceGroup    = tostring(p.resourceGroup),\r\n    targetRegion = tostring(p.targetRegion)\r\n) on $left.eventTrackingId == $right.eventTrackingId\r\n| project\r\n    eventTrackingId,\r\n    eventType,\r\n    status,\r\n    subscriptionId,\r\n    impactStart,\r\n    impactMitigation,\r\n    summary,\r\n    durationHours,\r\n    percentageOfTimeWithoutEvents,\r\n    targetRegion,\r\n    targetResourceId,\r\n    targetResourceType\r\n| order by impactStart desc, subscriptionId asc, targetRegion asc, targetResourceType asc\r\n",
+              "query": "servicehealthresources\r\n| extend eventId = tolower(tostring(split(tolower(id), '/impactedresources/')[0]))\r\n| summarize props = take_anyif(properties, type =~ 'Microsoft.ResourceHealth/events'),\r\n    impacted = make_set_if(tolower(tostring(properties.targetResourceId)), type =~ 'Microsoft.ResourceHealth/events/impactedResources' and not(tostring(properties.status) startswith 'Skipped')),\r\n    subId = take_any(subscriptionId)\r\n    by eventId\r\n| where props.Status in ({Status}) and props.EventType in ({EventType}) and not(set_has_element(props.EventTags, 'False Positive'))\r\n| extend impactStart = todatetime(tostring(props.ImpactStartTime)),\r\n    mitigation = todatetime(tostring(props.ImpactMitigationTime)), lastUpdate = todatetime(tostring(props.LastUpdateTime)),\r\n    windowStart = todatetime('{TimeRange:startISO}'), windowEnd = todatetime('{TimeRange:endISO}')\r\n| extend impactMitigation = iff(mitigation > impactStart, mitigation, lastUpdate)\r\n| where isnotnull(impactMitigation) and impactMitigation >= impactStart and impactStart < windowEnd and impactMitigation >= windowStart\r\n| extend windowHours = max_of(1.0, (windowEnd - windowStart) / 1h)\r\n| extend durationHours = max_of(0.0, (min_of(impactMitigation, windowEnd) - max_of(impactStart, windowStart)) / 1h)\r\n| mv-expand impactItem = props.Impact\r\n| mv-expand regionItem = impactItem.ImpactedRegions\r\n| extend subscriptionId = tostring(subId), impactedService = tostring(impactItem.ImpactedService),\r\nregion = tolower(replace_string(tostring(regionItem.ImpactedRegion), ' ', ''))\r\n| join kind=inner (\r\n    resources\r\n| summarize by subscriptionId = tostring(subscriptionId), region = tolower(replace_string(tostring(location), ' ', ''))\r\n) on subscriptionId, region\r\n| mv-expand targetResourceId = iff(array_length(impacted) == 0, dynamic(['']), impacted) to typeof(string)\r\n| project eventTrackingId = eventId,\r\n    eventType = tostring(props.EventType),\r\n    status = tostring(props.Status),\r\n    subscriptionId,\r\n    impactStart,\r\n    impactMitigation,\r\n    summary = tostring(props.Summary),\r\n    durationHours = round(durationHours, 3),\r\n    percentageOfTimeWithoutEvents = max_of(0.0, round((windowHours - min_of(windowHours, durationHours)) * 100 / windowHours, 3)),\r\n    impactedService,\r\n    targetRegion = region,\r\n    targetResourceId\r\n| order by impactStart desc, subscriptionId asc, impactedService asc, targetRegion asc",
               "size": 0,
               "showAnalytics": true,
               "title": "Service Health Events - Impacted Resources",
@@ -513,13 +618,6 @@
                       "linkTarget": "Resource",
                       "showIcon": true
                     }
-                  },
-                  {
-                    "columnMatch": "targetResourceType",
-                    "formatter": 16,
-                    "formatOptions": {
-                      "showIcon": true
-                    }
                   }
                 ],
                 "rowLimit": 1000,
@@ -542,10 +640,6 @@
                     "label": "Resource Region"
                   },
                   {
-                    "columnId": "targetResourceType",
-                    "label": "Resource Type"
-                  },
-                  {
                     "columnId": "impactStart",
                     "label": "Impact Start"
                   },
@@ -563,11 +657,15 @@
                   },
                   {
                     "columnId": "targetResourceId",
-                    "label": "Resource ID"
+                    "label": "Impacted Resource ID (confirmed)"
                   },
                   {
                     "columnId": "summary",
                     "label": "Summary"
+                  },
+                  {
+                    "columnId": "impactedService",
+                    "label": "Impacted Service"
                   }
                 ]
               },
