@@ -10,11 +10,11 @@ import (
 )
 
 func handleSQLESUPrompt() func(context.Context, mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-	return func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+	return func(_ context.Context, _ mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
 		prompt := `Analyze SQL Server End-of-Life and Extended Security Update (ESU) status.
 
 Please:
-1. Use the scan-sql-eol tool to retrieve SQL Server EOL/ESU data
+1. Run the sql-eol plugin with azqr_run_plugin, wait for it with azqr_get_scan (waitSeconds), then read the session with azqr_get_session
 2. Analyze the results focusing on:
    - SQL Server instances approaching or past end-of-life
    - ESU coverage and cost implications

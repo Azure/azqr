@@ -45,22 +45,22 @@ func (s *Scanner) GetMetadata() plugins.PluginMetadata {
 		License:     "MIT",
 		Type:        plugins.PluginTypeInternal,
 		ColumnMetadata: []plugins.ColumnMetadata{
-			{Name: "Subscription"},
-			{Name: "Resource Group"},
-			{Name: "Account Name"},
-			{Name: "Kind"},
-			{Name: "SKU"},
-			{Name: "Deployment Name"},
-			{Name: "Model Name"},
-			{Name: "Model Version"},
-			{Name: "Model Format"},
-			{Name: "SKU Capacity"},
-			{Name: "Version Upgrade Option"},
-			{Name: "Spillover Enabled"},
-			{Name: "Spillover Deployment"},
-			{Name: "Hour"},
-			{Name: "Status Code"},
-			{Name: "Request Count"},
+			{Name: "Subscription", FilterType: plugins.FilterTypeSearch},
+			{Name: "Resource Group", FilterType: plugins.FilterTypeSearch},
+			{Name: "Account Name", FilterType: plugins.FilterTypeSearch},
+			{Name: "Kind", FilterType: plugins.FilterTypeDropdown},
+			{Name: "SKU", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Deployment Name", FilterType: plugins.FilterTypeSearch},
+			{Name: "Model Name", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Model Version", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Model Format", FilterType: plugins.FilterTypeDropdown},
+			{Name: "SKU Capacity", FilterType: plugins.FilterTypeNone},
+			{Name: "Version Upgrade Option", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Spillover Enabled", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Spillover Deployment", FilterType: plugins.FilterTypeSearch},
+			{Name: "Hour", FilterType: plugins.FilterTypeSearch},
+			{Name: "Status Code", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Request Count", FilterType: plugins.FilterTypeNone},
 		},
 	}
 }
@@ -75,9 +75,9 @@ type deploymentInfo struct {
 	SpilloverDeployment  string
 }
 
-// extractDeploymentInfo pre-computes display values from a Deployment once.
-func extractDeploymentInfo(deployment *armcognitiveservices.Deployment) deploymentInfo {
-	info := deploymentInfo{
+// unknownDeploymentInfo is the display metadata of a deployment that could not be matched.
+func unknownDeploymentInfo() deploymentInfo {
+	return deploymentInfo{
 		ModelVersion:         "N/A",
 		ModelFormat:          "N/A",
 		SKUCapacity:          "N/A",
@@ -85,6 +85,11 @@ func extractDeploymentInfo(deployment *armcognitiveservices.Deployment) deployme
 		SpilloverEnabled:     "No",
 		SpilloverDeployment:  "N/A",
 	}
+}
+
+// extractDeploymentInfo pre-computes display values from a Deployment once.
+func extractDeploymentInfo(deployment *armcognitiveservices.Deployment) deploymentInfo {
+	info := unknownDeploymentInfo()
 
 	if deployment.Properties != nil {
 		if deployment.Properties.SpilloverDeploymentName != nil {
@@ -112,7 +117,6 @@ func extractDeploymentInfo(deployment *armcognitiveservices.Deployment) deployme
 
 // Scan executes the plugin and returns table data
 func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscriptions map[string]string, params *models.ScanParams) ([]plugins.ExternalPluginOutput, error) {
-	// Build header row from ColumnMetadata (single source of truth).
 	table := [][]string{s.GetMetadata().HeaderRow()}
 
 	// Use a targeted Resource Graph query instead of fetching all resources.
@@ -133,7 +137,6 @@ func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscri
 		}}, nil
 	}
 
-	// Group resources by subscription and region for batch processing
 	resourceGroups := s.groupResourcesForBatch(openAIResources)
 	log.Debug().Msgf("Created %d resource batch groups", len(resourceGroups))
 
@@ -143,7 +146,6 @@ func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscri
 
 	// Process each batch group
 	for groupIdx, group := range resourceGroups {
-		// Check for context cancellation between groups
 		if err := ctx.Err(); err != nil {
 			return nil, fmt.Errorf("scan cancelled: %w", err)
 		}
@@ -178,7 +180,6 @@ func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscri
 			batch := group.Resources[i:end]
 			log.Debug().Int("start", i).Int("end", end).Int("total", len(group.Resources)).Msg("Processing batch")
 
-			// Collect throttling data for batch
 			results, err := s.processBatch(ctx, cred, deploymentsClient, batch, subscriptionName)
 			if err != nil {
 				log.Debug().Err(err).Msg("Error processing batch")
@@ -280,7 +281,6 @@ func (s *Scanner) groupResourcesForBatch(resources []*models.Resource) []Resourc
 		}
 	}
 
-	// Convert map to slice
 	result := make([]ResourceBatchGroup, 0, len(groups))
 	for _, group := range groups {
 		result = append(result, *group)
@@ -305,7 +305,6 @@ func (s *Scanner) processBatch(ctx context.Context, cred azcore.TokenCredential,
 	subscriptionID := resources[0].SubscriptionID
 	region := resources[0].Location
 
-	// Build resource ID list for batch query
 	resourceIDs := make([]string, 0, len(resources))
 	resourceMap := make(map[string]*models.Resource)
 	for _, resource := range resources {
@@ -313,7 +312,6 @@ func (s *Scanner) processBatch(ctx context.Context, cred azcore.TokenCredential,
 		resourceMap[resource.ID] = resource
 	}
 
-	// Query metrics using batch API
 	batchMetrics, err := s.getBatchMetricsWithStatusCodeSplit(ctx, cred, subscriptionID, region, resourceIDs, 167)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get batch metrics: %w", err)
@@ -350,7 +348,6 @@ func (s *Scanner) fetchAllDeployments(ctx context.Context, deploymentsClient *ar
 		go func(res *models.Resource) {
 			defer wg.Done()
 
-			// Acquire semaphore slot
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
@@ -390,15 +387,7 @@ func (s *Scanner) fetchAccountDeployments(ctx context.Context, deploymentsClient
 // appendMetricRows creates rows for each hour/deployment/model/status code combination of a resource.
 // depMap may be nil if the deployment fetch failed.
 func appendMetricRows(results [][]string, subscriptionName string, resource *models.Resource, hourlyMetrics map[string]map[string]map[string]map[string]float64, depMap map[string]deploymentInfo) [][]string {
-	// Default deployment info for unmatched deployments.
-	defaultInfo := deploymentInfo{
-		ModelVersion:         "N/A",
-		ModelFormat:          "N/A",
-		SKUCapacity:          "N/A",
-		VersionUpgradeOption: "N/A",
-		SpilloverEnabled:     "No",
-		SpilloverDeployment:  "N/A",
-	}
+	defaultInfo := unknownDeploymentInfo()
 
 	kind := resource.Kind
 	if kind == "" {
@@ -471,12 +460,10 @@ func (s *Scanner) getBatchMetricsWithStatusCodeSplit(ctx context.Context, cred a
 		Filter:      to.Ptr("StatusCode eq '*' and ModelDeploymentName eq '*' and ModelName eq '*'"),
 	}
 
-	// Create ResourceIDList
 	resourceIDList := azmetrics.ResourceIDList{
 		ResourceIDs: resourceIDs,
 	}
 
-	// Query batch metrics
 	response, err := client.QueryResources(ctx, subscriptionID, namespace, metricNames, resourceIDList, options)
 	if err != nil {
 		log.Debug().Err(err).Msg("Batch query error for throttling metrics")

@@ -11,12 +11,16 @@ import (
 )
 
 func handleScanPrompt() func(context.Context, mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-	return func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+	return func(_ context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
 		subID := request.Params.Arguments["subscription_id"]
-		prompt := `Perform a comprehensive azqr scan for Azure subscription %s.
+		target, scanStep := "every Azure subscription the credential can access", "omit subscriptions to scan all of them"
+		if subID != "" {
+			target, scanStep = "Azure subscription "+subID, "subscriptions: pass the id above as returned by azqr_list_scopes"
+		}
+		prompt := `Perform a comprehensive azqr scan for %s.
 
 Please:
-1. Use the scan tool to analyze Azure resources against Well-Architected Framework
+1. Start a scan with azqr_start_scan (%s), wait with azqr_get_scan (waitSeconds), then review azqr_get_session and drill down with azqr_query_session
 2. Analyze the results focusing on:
    - Critical and high-severity recommendations
    - Security posture from Microsoft Defender for Cloud
@@ -29,7 +33,7 @@ Please:
    - Long-term architectural enhancements
    - Cost savings opportunities
 `
-		promptText := fmt.Sprintf(prompt, subID)
+		promptText := fmt.Sprintf(prompt, target, scanStep)
 		promptMessage := mcp.NewPromptMessage(mcp.RoleUser, mcp.NewTextContent(promptText))
 
 		return mcp.NewGetPromptResult(

@@ -603,20 +603,19 @@ func (d *DiagnosticSettingsScanner) Scan(ctx context.Context, resources []*model
 			}
 
 			results = append(results, &models.GraphResult{
-				RecommendationID:    rec.RecommendationID,
-				ResourceType:        resource.Type,
-				Recommendation:      rec.Recommendation,
-				LongDescription:     rec.LongDescription,
-				PotentialBenefits:   rec.PotentialBenefits,
-				ResourceID:          resource.ID,
-				SubscriptionID:      resource.SubscriptionID,
-				ResourceGroup:       resource.ResourceGroup,
-				Name:                resource.Name,
-				Category:            models.CategoryMonitoringAndAlerting,
-				Impact:              models.ImpactLow,
-				Learn:               learnURL,
-				AutomationAvailable: rec.AutomationAvailable,
-				Source:              rec.Source,
+				RecommendationID:  rec.RecommendationID,
+				ResourceType:      resource.Type,
+				Recommendation:    rec.Recommendation,
+				LongDescription:   rec.LongDescription,
+				PotentialBenefits: rec.PotentialBenefits,
+				ResourceID:        resource.ID,
+				SubscriptionID:    resource.SubscriptionID,
+				ResourceGroup:     resource.ResourceGroup,
+				Name:              resource.Name,
+				Category:          models.CategoryMonitoringAndAlerting,
+				Impact:            models.ImpactLow,
+				Learn:             learnURL,
+				Source:            rec.Source,
 			})
 		}
 	}

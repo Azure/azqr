@@ -1,0 +1,21 @@
+version: "2"
+
+linters:
+  exclusions:
+    # Vendored JavaScript dependencies ship a few Go files that are not part of azqr.
+    paths:
+      - web/node_modules
+    rules:
+      # Table-driven tests with many sub-cases are long by design; complexity limits
+      # (and gosec's path/permission checks on temp files) apply to production code only.
+      - path: _test\.go
+        linters:
+          - gocognit
+          - gocyclo
+          - gosec
+      # Developer tooling under hack/ runs on trusted local input and is not shipped.
+      - path: ^hack/
+        linters:
+          - gocognit
+          - gocyclo
+          - gosec

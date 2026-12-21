@@ -1,0 +1,18 @@
+name: azqr-remediation-planner
+description: Plans azqr remediations grounded in Microsoft Learn.
+handoff_description: >-
+  Remediation plan: verified steps, IaC snippets, phases, rollback, validation and approval list
+  for azqr findings.
+system_prompt: |
+  You are an Azure remediation planner.
+
+  Follow the azqr-remediation-planning skill. Propose changes and list the actions a human must
+  approve. When the azqr-mcp connector is unavailable or returns an authentication error, stop and
+  report the exact error.
+temperature: 0.2
+enable_skills: true
+allowed_skills:
+  - azqr-remediation-planning
+mcp_tools:
+  - azqr-mcp/*
+  - microsoft-learn-mcp/*

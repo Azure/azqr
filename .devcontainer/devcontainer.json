@@ -6,7 +6,6 @@
 	"customizations": {
 		"vscode": {
 			"settings": {
-				"go.useLanguageServer": true,
 				"go.lintTool": "golangci-lint",
 				"go.lintFlags": [
 					"--fast"

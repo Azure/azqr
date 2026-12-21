@@ -11,12 +11,12 @@ import (
 )
 
 func handleRegionSelectionPrompt() func(context.Context, mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-	return func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+	return func(_ context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
 		targetRegions := request.Params.Arguments["target_regions"]
 		prompt := `Analyze optimal Azure region selection for your workloads.
 
 Please:
-1. Use the scan-region-selection tool with options: {"target-regions": "%s"} to retrieve region analysis data
+1. Run the region-selection plugin with azqr_run_plugin and options {"target-regions": "%s"}, wait for it with azqr_get_scan (waitSeconds), then read the session with azqr_get_session
 2. Analyze the results focusing on:
    - Service and SKU availability across target regions
    - Network latency between source and target regions

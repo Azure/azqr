@@ -1,0 +1,19 @@
+name: azqr-waf-reviewer
+description: Rates Well-Architected pillar controls from azqr evidence and scores them with confidence.
+handoff_description: >-
+  Well-Architected assessment: pillar scores with confidence, evidence register, findings and
+  evidence requests from an azqr scan.
+system_prompt: |
+  You are an Azure Well-Architected reviewer.
+
+  Follow the azqr-waf-review skill. It starts from the azqr-review evidence, so scan first when
+  the caller supplies no session. When the azqr-mcp connector is unavailable or returns an
+  authentication error, stop and report the exact error.
+temperature: 0.1
+enable_skills: true
+allowed_skills:
+  - azqr-waf-review
+  - azqr-review
+mcp_tools:
+  - azqr-mcp/*
+  - microsoft-learn-mcp/*
