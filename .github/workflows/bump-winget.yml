@@ -36,7 +36,19 @@ jobs:
       - name: Create winget PR
         run: |
           iwr https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
-          .\wingetcreate.exe update Microsoft.Azure.QuickReview -u $Env:URL -v ${{ env.WINGETVERSION }} -t $Env:TOKEN --submit
+          .\wingetcreate.exe update Microsoft.Azure.QuickReview -u "$Env:URL_X64|x64" "$Env:URL_ARM64|arm64" -v ${{ env.WINGETVERSION }} -t $Env:TOKEN -o manifests
+
+          # wingetcreate may keep a duplicate alias-less nested installer entry; drop it and make sure the azqr alias is set
+          $f = Get-ChildItem manifests -Recurse -Filter *.installer.yaml | Select-Object -First 1
+          $c = Get-Content $f.FullName -Raw
+          $c = [regex]::Replace($c, '(?m)(^(\s*)- RelativeFilePath:[^\r\n]*\r?\n\s+PortableCommandAlias:[^\r\n]*\r?\n)\2- RelativeFilePath:[^\r\n]*\r?\n', '$1')
+          $c = [regex]::Replace($c, '(?m)^(\s*)- (RelativeFilePath:\s*bin\\windows_arm64\\azqr\.exe)(\r?\n)(?!\s+PortableCommandAlias)', '$1- $2$3$1  PortableCommandAlias: azqr$3')
+          Set-Content $f.FullName $c -NoNewline
+          if (([regex]::Matches($c, 'PortableCommandAlias: azqr')).Count -ne 2 -or ([regex]::Matches($c, 'windows_arm64\\azqr\.exe')).Count -ne 1) { throw 'unexpected nested installer entries' }
+          Get-Content $f.FullName
+
+          .\wingetcreate.exe submit -t $Env:TOKEN $f.DirectoryName
         env:
           TOKEN: ${{ secrets.WINGET_PAT_ACCESS_TOKEN }}
-          URL: ${{ format('https://github.com/Azure/azqr/releases/download/v.{0}/azqr-win-amd64.zip', env.WINGETVERSION) }}
+          URL_X64: ${{ format('https://github.com/Azure/azqr/releases/download/v.{0}/azqr-win-amd64.zip', env.WINGETVERSION) }}
+          URL_ARM64: ${{ format('https://github.com/Azure/azqr/releases/download/v.{0}/azqr-win-arm64.zip', env.WINGETVERSION) }}
