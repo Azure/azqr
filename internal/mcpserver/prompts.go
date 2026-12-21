@@ -8,7 +8,7 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 )
 
-func RegisterPrompts(s *server.MCPServer) {
+func registerPrompts(s *server.MCPServer) {
 	scanPrompt := mcp.NewPrompt(
 		"scan_subscription",
 		mcp.WithPromptDescription("Comprehensive azqr scan for an Azure subscription"),

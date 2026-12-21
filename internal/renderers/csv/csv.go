@@ -1,12 +1,14 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+// Package csv renders scan results as CSV files.
 package csv
 
 import (
 	"encoding/csv"
 	"fmt"
 	"os"
+	"regexp"
 
 	"github.com/rs/zerolog/log"
 
@@ -14,98 +16,117 @@ import (
 	"github.com/Azure/azqr/internal/renderers"
 )
 
-func CreateCsvReport(data *renderers.ReportData) {
-	// Only create AZQR-related CSV files if the feature is enabled
-	if data.Stages.IsStageEnabled(models.StageNameGraph) {
-		records := data.RecommendationsTable()
-		writeData(records, data.OutputFileName, "recommendations")
-
-		records = data.ImpactedTable()
-		writeData(records, data.OutputFileName, "impacted")
-
-		records = data.ResourceTypesTable()
-		writeData(records, data.OutputFileName, "resourceType")
-
-		records = data.ResourcesTable()
-		writeData(records, data.OutputFileName, "inventory")
-
-		records = data.ExcludedResourcesTable()
-		writeData(records, data.OutputFileName, "outofscope")
-	} else {
-		log.Debug().Msg("Skipping AZQR CSV files. Feature is disabled")
+// WriteCsvReport writes one CSV file per enabled report section and returns the first failure.
+func WriteCsvReport(data *renderers.ReportData) error {
+	type csvSection struct {
+		stage, label, name string
+		table              func() [][]string
+	}
+	sections := []csvSection{
+		{models.StageNameGraph, "AZQR", "recommendations", data.RecommendationsTable},
+		{models.StageNameGraph, "AZQR", "impacted", data.ImpactedTable},
+		{models.StageNameGraph, "AZQR", "resourceType", data.ResourceTypesTable},
+		{models.StageNameGraph, "AZQR", "inventory", data.ResourcesTable},
+		{models.StageNameGraph, "AZQR", "outofscope", data.ExcludedResourcesTable},
+		{models.StageNameDefender, "Defender", "defender", data.DefenderTable},
+		{models.StageNameDefenderRecommendations, "Defender Recommendations", "defenderRecommendations", data.DefenderRecommendationsTable},
+		{models.StageNamePolicy, "Azure Policy", "azurePolicy", data.AzurePolicyTable},
+		{models.StageNameArc, "Arc SQL", "arcSQL", data.ArcSQLTable},
+		{models.StageNameAdvisor, "Advisor", "advisor", data.AdvisorTable},
+		{models.StageNameCost, "Cost", "costs", data.CostTable},
 	}
 
-	// Only create Defender CSV files if the feature is enabled
-	if data.Stages.IsStageEnabled(models.StageNameDefender) {
-		records := data.DefenderTable()
-		writeData(records, data.OutputFileName, "defender")
-	} else {
-		log.Debug().Msg("Skipping Defender CSV files. Feature is disabled")
+	skipped := map[string]bool{}
+	for _, sec := range sections {
+		if !data.Stages.IsStageEnabled(sec.stage) {
+			if !skipped[sec.stage] {
+				skipped[sec.stage] = true
+				log.Debug().Msgf("Skipping %s CSV files. Feature is disabled", sec.label)
+			}
+			continue
+		}
+		if err := writeData(sec.table(), data.OutputFileName, sec.name); err != nil {
+			return err
+		}
 	}
 
-	// Only create Defender Recommendations CSV files if the feature is enabled
-	if data.Stages.IsStageEnabled(models.StageNameDefenderRecommendations) {
-		records := data.DefenderRecommendationsTable()
-		writeData(records, data.OutputFileName, "defenderRecommendations")
-	} else {
-		log.Debug().Msg("Skipping Defender Recommendations CSV files. Feature is disabled")
+	// Each plugin sheet gets its own CSV file so plugins returning several sheets
+	// (e.g. region-selection) do not overwrite each other.
+	if partial := data.PartialPluginResultsTable(); partial != nil {
+		if err := writeData(partial, data.OutputFileName, "plugin_partial_results"); err != nil {
+			return err
+		}
 	}
-
-	// Only create Azure Policy CSV files if the feature is enabled
-	if data.Stages.IsStageEnabled(models.StageNamePolicy) {
-		records := data.AzurePolicyTable()
-		writeData(records, data.OutputFileName, "azurePolicy")
-	} else {
-		log.Debug().Msg("Skipping Azure Policy CSV file. Feature is disabled")
-	}
-
-	// Only create Arc SQL CSV files if the feature is enabled
-	if data.Stages.IsStageEnabled(models.StageNameArc) {
-		records := data.ArcSQLTable()
-		writeData(records, data.OutputFileName, "arcSQL")
-	} else {
-		log.Debug().Msg("Skipping Arc SQL CSV file. Feature is disabled")
-	}
-
-	// Only create Advisor CSV files if the feature is enabled
-	if data.Stages.IsStageEnabled(models.StageNameAdvisor) {
-		records := data.AdvisorTable()
-		writeData(records, data.OutputFileName, "advisor")
-	} else {
-		log.Debug().Msg("Skipping Advisor CSV file. Feature is disabled")
-	}
-
-	// Only create Cost CSV files if the feature is enabled
-	if data.Stages.IsStageEnabled(models.StageNameCost) {
-		records := data.CostTable()
-		writeData(records, data.OutputFileName, "costs")
-	} else {
-		log.Debug().Msg("Skipping Cost CSV file. Feature is disabled")
-	}
-
-	// Render external plugin results
-	// Use SheetName (not PluginName) so that plugins returning multiple sheets
-	// (e.g. region-selection) each get their own CSV file instead of overwriting.
 	for _, result := range data.PluginResults {
 		if len(result.Table) > 0 {
-			writeData(result.Table, data.OutputFileName, fmt.Sprintf("plugin_%s", result.SheetName))
+			if err := writeData(result.Table, data.OutputFileName, "plugin_"+result.SheetName); err != nil {
+				return err
+			}
 		}
+	}
+	return nil
+}
+
+// CreateCsvReport writes the CSV reports and exits the process if it cannot. Long-running
+// callers should use WriteCsvReport.
+func CreateCsvReport(data *renderers.ReportData) {
+	if err := WriteCsvReport(data); err != nil {
+		log.Fatal().Err(err).Msg("error writing csv:")
 	}
 }
 
-func writeData(data [][]string, fileName, extension string) {
+func writeData(data [][]string, fileName, extension string) error {
 	filename := fmt.Sprintf("%s.%s.csv", fileName, extension)
 	log.Info().Msgf("Generating Report: %s", filename)
 
 	f, err := os.Create(filename) //nolint:gosec // filename is generated from user's output-name flag
 	if err != nil {
-		log.Fatal().Err(err).Msg("error creating csv:")
+		return fmt.Errorf("error creating csv: %w", err)
 	}
 
 	w := csv.NewWriter(f)
-	err = w.WriteAll(data) // calls Flush internally
-
-	if err != nil {
-		log.Fatal().Err(w.Error()).Msg("error writing csv:")
+	for _, row := range data {
+		if err = w.Write(safeRow(row)); err != nil {
+			break
+		}
 	}
+	if err == nil {
+		w.Flush()
+		err = w.Error()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return fmt.Errorf("error writing csv: %w", err)
+	}
+	return nil
+}
+
+// numericCell matches plain decimal numbers, which are written unchanged even when signed.
+var numericCell = regexp.MustCompile(`^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$`)
+
+// safeCell neutralizes spreadsheet formula injection (OWASP CSV injection) by prefixing
+// text cells that start with a formula trigger character with a single quote.
+func safeCell(v string) string {
+	if v == "" {
+		return v
+	}
+	switch v[0] {
+	case '=', '+', '-', '@', '\t', '\r':
+		if numericCell.MatchString(v) {
+			return v
+		}
+		return "'" + v
+	}
+	return v
+}
+
+// safeRow returns a neutralized copy of row without modifying the input slice.
+func safeRow(row []string) []string {
+	out := make([]string, len(row))
+	for i, v := range row {
+		out[i] = safeCell(v)
+	}
+	return out
 }

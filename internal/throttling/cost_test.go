@@ -52,7 +52,7 @@ func TestCostLimiterScopes(t *testing.T) {
 		t.Fatal("production clients do not share a throttling policy")
 	}
 	synctest.Test(t, func(t *testing.T) {
-		limiter := &ThrottlingPolicy{CostLimiter: rate.NewLimiter(rate.Every(5*time.Second), 1)}
+		limiter := &Policy{CostLimiter: rate.NewLimiter(rate.Every(5*time.Second), 1)}
 		start := time.Now()
 		for _, tt := range []struct {
 			url string
@@ -88,7 +88,7 @@ func TestCostLimiterScopes(t *testing.T) {
 
 func TestCostLimiterConcurrent(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		limiter := &ThrottlingPolicy{CostLimiter: rate.NewLimiter(rate.Every(5*time.Second), 1)}
+		limiter := &Policy{CostLimiter: rate.NewLimiter(rate.Every(5*time.Second), 1)}
 		sent := make(chan time.Time, 12)
 		pl := runtime.NewPipeline("test", "v1.0.0", runtime.PipelineOptions{}, &policy.ClientOptions{
 			PerRetryPolicies: []policy.Policy{limiter},
@@ -137,7 +137,7 @@ func TestCostLimiterConcurrent(t *testing.T) {
 
 func TestCostScopeLimiterCleanup(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		p := &ThrottlingPolicy{}
+		p := &Policy{}
 		request := func(scope string) *http.Request {
 			t.Helper()
 			req, err := http.NewRequest(http.MethodPost, "https://management.azure.com/subscriptions/"+scope+costQuerySuffix, nil)
@@ -167,7 +167,7 @@ func TestCostScopeLimiterCleanup(t *testing.T) {
 
 func TestCostScopeBacklogDoesNotBlockOtherScopes(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		p := &ThrottlingPolicy{CostLimiter: rate.NewLimiter(rate.Every(5*time.Second), 1)}
+		p := &Policy{CostLimiter: rate.NewLimiter(rate.Every(5*time.Second), 1)}
 		pl := runtime.NewPipeline("test", "v1.0.0", runtime.PipelineOptions{}, &policy.ClientOptions{
 			PerRetryPolicies: []policy.Policy{p},
 			Transport:        noopTransport{},
@@ -223,7 +223,7 @@ func TestCostLimiterThroughput(t *testing.T) {
 		t.Run(fmt.Sprintf("%d_subscriptions_%d_pages", tt.subscriptions, tt.pages), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				measure := func(globalInterval time.Duration) time.Duration {
-					p := &ThrottlingPolicy{CostLimiter: rate.NewLimiter(rate.Every(globalInterval), 1)}
+					p := &Policy{CostLimiter: rate.NewLimiter(rate.Every(globalInterval), 1)}
 					pl := runtime.NewPipeline("test", "v1.0.0", runtime.PipelineOptions{}, &policy.ClientOptions{
 						PerCallPolicies:  []policy.Policy{NewCostTimeoutPolicy(CostRequestTimeout)},
 						PerRetryPolicies: []policy.Policy{p},
@@ -351,7 +351,7 @@ func BenchmarkCostScopeLimiter(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	p := &ThrottlingPolicy{}
+	p := &Policy{}
 	b.ReportAllocs()
 	for b.Loop() {
 		scope := p.acquireCostScope(req)
@@ -380,7 +380,7 @@ func TestCostTimeoutBodyLifetime(t *testing.T) {
 				PerCallPolicies: []policy.Policy{NewCostTimeoutPolicy(CostRequestTimeout)},
 				Transport: costTransportFunc(func(req *http.Request) (*http.Response, error) {
 					requestContext = req.Context()
-					return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("ok")), Request: req}, nil
+					return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("ok")), Request: req}, nil
 				}),
 			})
 			req, err := runtime.NewRequest(context.Background(), http.MethodPost, "https://management.azure.com/subscriptions/a"+costQuerySuffix)

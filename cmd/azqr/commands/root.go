@@ -25,13 +25,13 @@ var rootCmd = &cobra.Command{
 	Long:    `Azure Quick Review (azqr) goal is to produce a high level assessment of an Azure Subscription or Resource Group`,
 	Args:    cobra.NoArgs,
 	Version: version,
-	PersistentPreRun: func(cmd *cobra.Command, args []string) {
+	PersistentPreRun: func(cmd *cobra.Command, _ []string) {
 		// Initialize log level based on --debug flag
 		// This runs before any command executes, making debug logging available globally
 		debug, _ := cmd.Flags().GetBool("debug")
 		InitializeLogLevel(debug)
 	},
-	Run: func(cmd *cobra.Command, args []string) {
+	Run: func(cmd *cobra.Command, _ []string) {
 		_ = cmd.Usage()
 	},
 }
@@ -39,6 +39,10 @@ var rootCmd = &cobra.Command{
 func init() {
 	// Add global --debug flag to root command (available to all subcommands)
 	rootCmd.PersistentFlags().BoolP("debug", "", false, "Enable debug logging")
+	// Add global --store-path flag so every scan (including plugin-only commands, which are
+	// registered as top-level commands rather than children of scanCmd) can configure where the
+	// SQLite session store lives. Empty resolves to store.DefaultPath() (~/.azqr/azqr.db).
+	rootCmd.PersistentFlags().StringP("store-path", "", "", "Path to the azqr SQLite session store (default: ~/.azqr/azqr.db)")
 }
 
 // InitializeLogLevel sets the global log level based on debug flag
@@ -57,6 +61,7 @@ func InitializeLogLevel(debug bool) {
 	zerolog.SetGlobalLevel(zerolog.InfoLevel)
 }
 
+// Execute configures logging, loads the YAML plugins and runs the root command.
 func Execute() {
 	output := zerolog.ConsoleWriter{Out: os.Stderr, TimeFormat: time.RFC3339}
 
@@ -76,7 +81,7 @@ func Execute() {
 			pName := pluginName
 			// Set the Run function to enable only this plugin
 			plugin.Command.Run = nil
-			plugin.Command.RunE = func(cmd *cobra.Command, args []string) error {
+			plugin.Command.RunE = func(cmd *cobra.Command, _ []string) error {
 				// Enable only this specific plugin
 				// Note: We can't use Set() for StringArray flags, so we pass it directly to scan
 				scannerKeys, _ := models.GetScanners()

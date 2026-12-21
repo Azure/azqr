@@ -38,7 +38,7 @@ func fetchTestQuota(t *testing.T, provider string, handler http.HandlerFunc) ([]
 		}
 		return FetchVMQuota(context.Background(), testCredential{}, opts, quotaTestSubscription, "eastus")
 	}
-	fetchers := map[string]func(context.Context, *az.HttpClient, string, string) ([]UsageEntry, error){
+	fetchers := map[string]func(context.Context, *az.HTTPClient, string, string) ([]UsageEntry, error){
 		"Microsoft.Network": FetchNetworkQuota,
 		"Microsoft.Sql":     FetchSQLQuota,
 		"Microsoft.Storage": FetchStorageQuota,
@@ -60,7 +60,7 @@ func TestQuotaNoUsages(t *testing.T) {
 				log.Logger = zerolog.New(&output).Level(zerolog.WarnLevel)
 				defer func() { log.Logger = old }()
 				calls := 0
-				entries, err := fetchTestQuota(t, provider, func(w http.ResponseWriter, r *http.Request) {
+				entries, err := fetchTestQuota(t, provider, func(w http.ResponseWriter, _ *http.Request) {
 					calls++
 					w.Header().Set("Content-Type", "application/json")
 					if paginated && calls == 1 {
@@ -114,7 +114,7 @@ func TestQuotaUnexpectedErrors(t *testing.T) {
 			for _, paginated := range []bool{false, true} {
 				t.Run(fmt.Sprintf("%s/%d/%s/paginated=%v", provider, tt.status, tt.code, paginated), func(t *testing.T) {
 					calls := 0
-					entries, err := fetchTestQuota(t, provider, func(w http.ResponseWriter, r *http.Request) {
+					entries, err := fetchTestQuota(t, provider, func(w http.ResponseWriter, _ *http.Request) {
 						calls++
 						w.Header().Set("Content-Type", "application/json")
 						if paginated && calls == 1 {
@@ -234,7 +234,7 @@ func TestQuotaUnsupportedEndpoint(t *testing.T) {
 	for _, provider := range quotaTestProviders {
 		for _, status := range []int{http.StatusBadRequest, http.StatusNotFound, http.StatusMethodNotAllowed} {
 			t.Run(fmt.Sprintf("%s/%d", provider, status), func(t *testing.T) {
-				entries, err := fetchTestQuota(t, provider, func(w http.ResponseWriter, r *http.Request) {
+				entries, err := fetchTestQuota(t, provider, func(w http.ResponseWriter, _ *http.Request) {
 					w.Header().Set("Content-Type", "application/json")
 					w.WriteHeader(status)
 					if _, err := fmt.Fprint(w, `{"error":{"code":"UnsupportedEndpoint","message":"Not supported"}}`); err != nil {
@@ -258,7 +258,7 @@ func TestQuotaUnsupportedEndpoint(t *testing.T) {
 }
 
 func TestFetchNetworkQuotaSuccess(t *testing.T) {
-	client := newTestStorageClient(t, func(w http.ResponseWriter, r *http.Request) {
+	client := newTestStorageClient(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if _, err := fmt.Fprint(w, `{"value":[
 			{"currentValue":2,"limit":1000,"name":{"value":"VirtualNetworks"}},

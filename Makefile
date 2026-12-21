@@ -39,6 +39,12 @@ help:
 	@echo "  lint-all     - Run comprehensive linting checks (includes errcheck, gosec, etc.)"
 	@echo "  vet          - Run go vet checks"
 	@echo "  tidy         - Tidy up go modules and check for changes"
+	@echo "  api-types    - Generate web/src/api/schema.d.ts from internal/httpapi/openapi.yaml"
+	@echo "  web          - Build the web UI into internal/webui/dist (requires Node.js 20.19+)"
+	@echo "  web-lint     - Lint the web UI"
+	@echo "  web-test     - Run the web UI tests"
+	@echo "  web-e2e      - Build the web UI and the e2e server, then run the Playwright and axe journeys (Chromium)"
+	@echo "  release      - Build the web UI, then the azqr binary with the UI embedded"
 	@echo "  licenses     - Check third-party dependency licenses against the allowlist"
 	@echo "  notice       - Regenerate NOTICE.md from third-party dependency licenses and check for changes"
 	@echo "  json         - Generate JSON recommendations and check for changes"
@@ -86,6 +92,36 @@ tidy:
 	go mod tidy
 	git diff --exit-code ./go.mod
 	git diff --exit-code ./go.sum
+
+# Regenerate the TypeScript API types for the web UI from the OpenAPI contract.
+api-types:
+	npx --yes openapi-typescript internal/httpapi/openapi.yaml -o web/src/api/schema.d.ts
+
+web-install:
+	@command -v npm >/dev/null 2>&1 || { echo "npm not found: install Node.js 20.19 or later to build the web UI (a plain 'go build' works without it and serves a placeholder page)"; exit 1; }
+	cd web && npm ci
+
+web-lint: web-install
+	cd web && npm run lint
+
+web-test: web-install
+	cd web && npm test
+
+# Builds the web UI into internal/webui/dist so the next go build embeds it.
+web: web-install
+	cd web && npm run build
+
+# Runs the Playwright journeys with axe scans against hack/code/e2e_server (a seeded store, no
+# Azure access) serving the freshly built UI. `playwright install` downloads Chromium once and
+# is a no-op afterwards; on a fresh Linux machine run `cd web && npx playwright install --with-deps chromium`
+# once to add the system libraries.
+web-e2e: web
+	go build -o bin/e2e_server ./hack/code/e2e_server
+	cd web && npx playwright install chromium
+	cd web && npm run test:e2e
+
+# Release build: web UI first, then the production binary.
+release: web $(TARGET)
 
 licenses: go-licenses-install
 	$(GO_LICENSES) check ./cmd/... --allowed_licenses=MIT,Apache-2.0,BSD-3-Clause,BSD-2-Clause,ISC
@@ -183,7 +219,7 @@ clean:
 IMAGE_NAME    := ghcr.io/azure/azqr
 IMAGE_TAG     := $(if $(PRODUCT_VERSION),$(PRODUCT_VERSION),latest)
 
-build-image: $(TARGET)
+build-image: web $(TARGET)
 	docker build -t $(IMAGE_NAME):$(IMAGE_TAG) .
 	@if [ "$(PRODUCT_VERSION)" != "" ]; then \
 		docker tag $(IMAGE_NAME):$(IMAGE_TAG) $(IMAGE_NAME):latest; \

@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+// Package latency provides inter-region latency data.
 package latency
 
 import (

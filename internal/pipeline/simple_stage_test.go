@@ -18,7 +18,6 @@ func stageEnabledCtx(stageName string) *ScanContext {
 	stages := models.NewStageConfigs()
 	_ = stages.EnableStage(stageName)
 	return &ScanContext{
-		Ctx:        context.Background(),
 		Params:     &models.ScanParams{Stages: stages},
 		ReportData: &renderers.ReportData{},
 	}
@@ -27,7 +26,6 @@ func stageEnabledCtx(stageName string) *ScanContext {
 // stageDisabledCtx returns a ScanContext where no stage is enabled.
 func stageDisabledCtx() *ScanContext {
 	return &ScanContext{
-		Ctx:        context.Background(),
 		Params:     &models.ScanParams{Stages: models.NewStageConfigs()},
 		ReportData: &renderers.ReportData{},
 	}
@@ -39,7 +37,7 @@ func TestSimpleStage_Skip_WhenStageDisabled(t *testing.T) {
 	s := &simpleStage[string]{
 		BaseStage: NewBaseStage("test", false),
 		stageName: models.StageNameAdvisor,
-		run:       func(*ScanContext) string { return "" },
+		run:       func(_ context.Context, _ *ScanContext) string { return "" },
 		assign:    func(*renderers.ReportData, string) {},
 	}
 	if !s.Skip(stageDisabledCtx()) {
@@ -51,7 +49,7 @@ func TestSimpleStage_Skip_WhenStageEnabled(t *testing.T) {
 	s := &simpleStage[string]{
 		BaseStage: NewBaseStage("test", false),
 		stageName: models.StageNameAdvisor,
-		run:       func(*ScanContext) string { return "" },
+		run:       func(_ context.Context, _ *ScanContext) string { return "" },
 		assign:    func(*renderers.ReportData, string) {},
 	}
 	if s.Skip(stageEnabledCtx(models.StageNameAdvisor)) {
@@ -67,7 +65,7 @@ func TestSimpleStage_Execute_CallsRunAndAssign(t *testing.T) {
 	s := &simpleStage[string]{
 		BaseStage: NewBaseStage("test", false),
 		stageName: models.StageNameAdvisor,
-		run: func(*ScanContext) string {
+		run: func(_ context.Context, _ *ScanContext) string {
 			runCalled = true
 			return want
 		},
@@ -80,7 +78,7 @@ func TestSimpleStage_Execute_CallsRunAndAssign(t *testing.T) {
 	}
 
 	ctx := stageEnabledCtx(models.StageNameAdvisor)
-	if err := s.Execute(ctx); err != nil {
+	if err := s.Execute(context.Background(), ctx); err != nil {
 		t.Fatalf("Execute returned unexpected error: %v", err)
 	}
 	if !runCalled {
@@ -95,10 +93,10 @@ func TestSimpleStage_Execute_ReturnsNilError(t *testing.T) {
 	s := &simpleStage[int]{
 		BaseStage: NewBaseStage("test", false),
 		stageName: models.StageNameAdvisor,
-		run:       func(*ScanContext) int { return 42 },
+		run:       func(context.Context, *ScanContext) int { return 42 },
 		assign:    func(*renderers.ReportData, int) {},
 	}
-	if err := s.Execute(stageEnabledCtx(models.StageNameAdvisor)); err != nil {
+	if err := s.Execute(context.Background(), stageEnabledCtx(models.StageNameAdvisor)); err != nil {
 		t.Errorf("Execute should always return nil, got %v", err)
 	}
 }

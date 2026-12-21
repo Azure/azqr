@@ -4,6 +4,7 @@
 package pipeline
 
 import (
+	"context"
 	"strings"
 
 	"github.com/Azure/azqr/internal/graph"
@@ -18,30 +19,33 @@ type GraphScanStage struct {
 	*BaseStage
 }
 
+// NewGraphScanStage creates the Resource Graph scan stage.
 func NewGraphScanStage() *GraphScanStage {
 	return &GraphScanStage{
 		BaseStage: NewBaseStage("Graph Scan", false),
 	}
 }
 
-func (s *GraphScanStage) Skip(ctx *ScanContext) bool {
+// Skip reports whether the Resource Graph scan stage is disabled for this scan.
+func (s *GraphScanStage) Skip(_ *ScanContext) bool {
 	// Graph stage is mandatory for regular scans
 	return false
 }
 
-func (s *GraphScanStage) Execute(ctx *ScanContext) error {
-	serviceScanners := ctx.Params.Filters.Azqr.Scanners
+// Execute runs the Resource Graph scan stage.
+func (s *GraphScanStage) Execute(ctx context.Context, sc *ScanContext) error {
+	serviceScanners := sc.Params.Filters.Azqr.Scanners
 	log.Debug().
 		Int("service_scanners_count", len(serviceScanners)).
-		Int("subscriptions_count", len(ctx.Subscriptions)).
+		Int("subscriptions_count", len(sc.Subscriptions)).
 		Msg("Graph Stage ENTRY - starting execution")
 
 	// Phase 1: Get initial recommendations with ALL scanners
-	scanner := graph.NewScanner(serviceScanners, ctx.Params.Filters, ctx.Subscriptions)
+	scanner := graph.NewScanner(serviceScanners, sc.Params.Filters, sc.Subscriptions)
 	s.registerYamlPlugins(&scanner)
 
 	recommendations, rules := scanner.ListRecommendations()
-	ctx.ReportData.Recommendations = recommendations
+	sc.ReportData.Recommendations = recommendations
 
 	log.Debug().
 		Int("recommendations_count", len(recommendations)).
@@ -49,8 +53,8 @@ func (s *GraphScanStage) Execute(ctx *ScanContext) error {
 		Msg("Graph Phase 1: Recommendations listed")
 
 	// Get resource type counts for filtering — fetched once and reused below.
-	resourceTypeCount := scanners.CountResourcesByTypeAndSubscription(ctx.ReportData.Resources, ctx.Subscriptions)
-	ctx.ReportData.ResourceTypeCount = resourceTypeCount
+	resourceTypeCount := scanners.CountResourcesByTypeAndSubscription(sc.ReportData.Resources, sc.Subscriptions)
+	sc.ReportData.ResourceTypeCount = resourceTypeCount
 
 	log.Debug().
 		Int("resource_types_count", len(resourceTypeCount)).
@@ -76,21 +80,25 @@ func (s *GraphScanStage) Execute(ctx *ScanContext) error {
 
 	// Phase 2: Create new ARG scanner with filtered scanners
 	log.Debug().Msg("Graph Phase 2: Creating scanner with filtered scanners")
-	scanner = graph.NewScanner(filteredScanners, ctx.Params.Filters, ctx.Subscriptions)
+	scanner = graph.NewScanner(filteredScanners, sc.Params.Filters, sc.Subscriptions)
 	s.registerYamlPlugins(&scanner)
 
 	// Execute ARG scan
 	log.Debug().Msg("Graph Phase 2: Executing scan")
-	ctx.ReportData.Graph = scanner.Scan(ctx.Ctx, ctx.Cred)
+	graphResults, err := scanner.Scan(ctx, sc.Cred)
+	if err != nil {
+		return err
+	}
+	sc.ReportData.Graph = graphResults
 
 	log.Debug().
-		Int("graph_results", len(ctx.ReportData.Graph)).
+		Int("graph_results", len(sc.ReportData.Graph)).
 		Msg("Graph scan completed")
 
 	return nil
 }
 
-func (s *GraphScanStage) registerYamlPlugins(aprlScanner *graph.GraphScanner) {
+func (s *GraphScanStage) registerYamlPlugins(aprlScanner *graph.Scanner) {
 	yamlPluginRegistry := plugins.GetRegistry()
 	for _, plugin := range yamlPluginRegistry.List() {
 		if len(plugin.YamlRecommendations) > 0 {
@@ -134,7 +142,9 @@ func (s *GraphScanStage) filterServiceScanners(
 	}
 
 	// Always include the generic resource scanner
-	filteredScanners = append(filteredScanners, models.ScannerList["resource"][0])
+	if resourceScanners, _ := models.ScannersFor("resource"); len(resourceScanners) > 0 {
+		filteredScanners = append(filteredScanners, resourceScanners[0])
+	}
 
 	log.Debug().
 		Int("original", len(serviceScanners)).

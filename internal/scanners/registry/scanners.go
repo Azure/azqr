@@ -111,6 +111,6 @@ func init() {
 		for _, s := range specs {
 			list = append(list, models.NewBaseScanner(s.name, s.types...))
 		}
-		models.ScannerList[key] = list
+		models.RegisterScanners(key, list)
 	}
 }

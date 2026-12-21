@@ -33,7 +33,7 @@ func TestCheckUsesSeverityThreshold(t *testing.T) {
 	criterion, _ := Parse("Medium")
 
 	err := Check(summary, criterion)
-	var failure *Failure
+	var failure *FailureError
 	if !errors.As(err, &failure) {
 		t.Fatalf("got %v, want gate Failure", err)
 	}

@@ -5,6 +5,7 @@ package az
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,14 +19,14 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// newFastCostHttpClient builds an HttpClient with a permissive Cost Management limiter so
+// newFastCostHTTPClient builds an HTTPClient with a permissive Cost Management limiter so
 // mechanics tests aren't gated by the shared 20s per-scope pacing (that pacing itself is
 // covered separately by TestCostManagementPipelines).
-func newFastCostHttpClient(transport costTestTransport) *HttpClient {
-	opts := DefaultHttpClientOptions(5 * time.Second)
+func newFastCostHTTPClient(transport costTestTransport) *HTTPClient {
+	opts := DefaultHTTPClientOptions(5 * time.Second)
 	opts.Transport = transport
-	opts.ThrottlingPolicy = &throttling.ThrottlingPolicy{CostLimiter: rate.NewLimiter(rate.Every(time.Millisecond), 1)}
-	return NewHttpClient(&mockCredential{token: "test-token"}, opts)
+	opts.ThrottlingPolicy = &throttling.Policy{CostLimiter: rate.NewLimiter(rate.Every(time.Millisecond), 1)}
+	return NewHTTPClient(&mockCredential{token: "test-token"}, opts)
 }
 
 func TestQueryCostManagementPagesMechanics(t *testing.T) {
@@ -77,7 +78,7 @@ func TestQueryCostManagementPagesMechanics(t *testing.T) {
 						Body: io.NopCloser(strings.NewReader(body)), Request: req,
 					}, nil
 				})
-				httpClient := newFastCostHttpClient(transport)
+				httpClient := newFastCostHTTPClient(transport)
 
 				var pages int
 				err := QueryCostManagementPages(context.Background(), httpClient, scope, armcostmanagement.QueryDefinition{}, func(*armcostmanagement.QueryProperties) error {
@@ -114,13 +115,13 @@ func TestQueryCostManagementPagesStopsOnPageFnError(t *testing.T) {
 				Request: req,
 			}, nil
 		})
-		httpClient := newFastCostHttpClient(transport)
+		httpClient := newFastCostHTTPClient(transport)
 
 		wantErr := errStopEarly
 		err := QueryCostManagementPages(context.Background(), httpClient, "/subscriptions/stopearly", armcostmanagement.QueryDefinition{}, func(*armcostmanagement.QueryProperties) error {
 			return wantErr
 		})
-		if err != wantErr {
+		if !errors.Is(err, wantErr) {
 			t.Fatalf("error = %v, want %v (nextLink must not be followed after pageFn error)", err, wantErr)
 		}
 	})

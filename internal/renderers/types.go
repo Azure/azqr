@@ -5,27 +5,26 @@ package renderers
 
 import (
 	"fmt"
-	"sort"
+	"strings"
 
 	"github.com/Azure/azqr/internal/models"
 )
 
+// SupportedTypes lists the supported Azure resource types.
 type SupportedTypes struct{}
 
+// GetAll returns a Markdown table of the resource type abbreviations and names.
 func (t SupportedTypes) GetAll() string {
 	output := fmt.Sprintln("Abbreviation  | Resource Type ")
 	output += fmt.Sprintln("---|---")
-	keys := make([]string, 0, len(models.ScannerList))
-	for key := range models.ScannerList {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		for _, t := range models.ScannerList[key] {
+	for _, key := range models.ScannerKeys() {
+		list, _ := models.ScannersFor(key)
+		for _, t := range list {
+			var outputSb25 strings.Builder
 			for _, rt := range t.ResourceTypes() {
-				output += fmt.Sprintf("%s | %s", key, rt)
-				output += fmt.Sprintln()
+				fmt.Fprintf(&outputSb25, "%s | %s\n", key, rt)
 			}
+			output += outputSb25.String()
 		}
 	}
 	return output

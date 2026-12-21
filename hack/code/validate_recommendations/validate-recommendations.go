@@ -1,3 +1,4 @@
+// Command validate-recommendations checks the recommendation definitions for consistency.
 package main
 
 import (

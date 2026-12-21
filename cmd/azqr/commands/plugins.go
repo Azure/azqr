@@ -31,7 +31,7 @@ var pluginsListCmd = &cobra.Command{
 	Long:         "List all registered plugins including built-in and external command plugins",
 	Args:         cobra.NoArgs,
 	SilenceUsage: true,
-	Run: func(cmd *cobra.Command, args []string) {
+	Run: func(_ *cobra.Command, _ []string) {
 		registry := plugins.GetRegistry()
 		pluginList := registry.List()
 
@@ -70,14 +70,13 @@ var pluginsInfoCmd = &cobra.Command{
 	Long:         "Show detailed information about a specific plugin including metadata and capabilities",
 	Args:         cobra.ExactArgs(1),
 	SilenceUsage: true,
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(_ *cobra.Command, args []string) error {
 		pluginName := args[0]
 		registry := plugins.GetRegistry()
 
 		plugin, exists := registry.Get(pluginName)
 		if !exists {
-			fmt.Printf("Plugin '%s' not found\n", pluginName)
-			os.Exit(1)
+			return fmt.Errorf("plugin %q not found", pluginName)
 		}
 
 		fmt.Printf("Plugin: %s\n", plugin.Metadata.Name)
@@ -124,5 +123,6 @@ var pluginsInfoCmd = &cobra.Command{
 			fmt.Printf("\nInternal Plugin Information:\n")
 			fmt.Printf("  Scanner available\n")
 		}
+		return nil
 	},
 }

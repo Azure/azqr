@@ -1,12 +1,14 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+// Package aigov implements the AI governance plugin.
 package aigov
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -25,16 +27,16 @@ import (
 // maxConcurrentDeploymentFetches limits parallel ARM calls when listing deployments.
 const maxConcurrentDeploymentFetches = 5
 
-// AIGovScanner is an internal plugin that monitors AI governance throttling
-type AIGovScanner struct{}
+// Scanner is an internal plugin that monitors AI governance throttling
+type Scanner struct{}
 
 // NewScanner creates a new AI governance throttling scanner
-func NewScanner() *AIGovScanner {
-	return &AIGovScanner{}
+func NewScanner() *Scanner {
+	return &Scanner{}
 }
 
 // GetMetadata returns plugin metadata
-func (s *AIGovScanner) GetMetadata() plugins.PluginMetadata {
+func (s *Scanner) GetMetadata() plugins.PluginMetadata {
 	return plugins.PluginMetadata{
 		Name:        "ai-gov",
 		Version:     "1.0.0",
@@ -102,14 +104,14 @@ func extractDeploymentInfo(deployment *armcognitiveservices.Deployment) deployme
 		}
 	}
 	if deployment.SKU != nil && deployment.SKU.Capacity != nil {
-		info.SKUCapacity = fmt.Sprintf("%d", *deployment.SKU.Capacity)
+		info.SKUCapacity = strconv.Itoa(int(*deployment.SKU.Capacity))
 	}
 
 	return info
 }
 
 // Scan executes the plugin and returns table data
-func (s *AIGovScanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscriptions map[string]string, params *models.ScanParams) ([]plugins.ExternalPluginOutput, error) {
+func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscriptions map[string]string, params *models.ScanParams) ([]plugins.ExternalPluginOutput, error) {
 	// Build header row from ColumnMetadata (single source of truth).
 	table := [][]string{s.GetMetadata().HeaderRow()}
 
@@ -155,6 +157,7 @@ func (s *AIGovScanner) Scan(ctx context.Context, cred azcore.TokenCredential, su
 			deploymentsClient, clientErr = armcognitiveservices.NewDeploymentsClient(group.SubscriptionID, cred, clientOptions)
 			if clientErr != nil {
 				log.Debug().Err(clientErr).Str("subscription", group.SubscriptionID).Msg("Failed to create deployments client, skipping group")
+				plugins.ReportPartial(ctx, "subscription %s skipped: cannot create deployments client: %v", group.SubscriptionID, clientErr)
 				continue
 			}
 			deploymentsClients[group.SubscriptionID] = deploymentsClient
@@ -179,6 +182,7 @@ func (s *AIGovScanner) Scan(ctx context.Context, cred azcore.TokenCredential, su
 			results, err := s.processBatch(ctx, cred, deploymentsClient, batch, subscriptionName)
 			if err != nil {
 				log.Debug().Err(err).Msg("Error processing batch")
+				plugins.ReportPartial(ctx, "a batch of %d AI resources in subscription %s was skipped: %v", len(batch), group.SubscriptionID, err)
 				continue
 			}
 
@@ -197,7 +201,7 @@ func (s *AIGovScanner) Scan(ctx context.Context, cred azcore.TokenCredential, su
 
 // discoverAIResources queries Azure Resource Graph for CognitiveServices accounts
 // with an OpenAI or AI Services kind, avoiding a full resource inventory download.
-func (s *AIGovScanner) discoverOpenAIResources(ctx context.Context, cred azcore.TokenCredential, subscriptions map[string]string, filters *models.Filters) ([]*models.Resource, error) {
+func (s *Scanner) discoverOpenAIResources(ctx context.Context, cred azcore.TokenCredential, subscriptions map[string]string, filters *models.Filters) ([]*models.Resource, error) {
 	graphClient := graph.NewGraphQuery(cred)
 
 	query := `resources
@@ -226,6 +230,7 @@ func (s *AIGovScanner) discoverOpenAIResources(ctx context.Context, cred azcore.
 	for _, raw := range result.Data {
 		var r openAIRow
 		if err := json.Unmarshal(raw, &r); err != nil {
+			plugins.ReportPartial(ctx, "an AI resource row could not be decoded: %v", err)
 			continue
 		}
 
@@ -257,7 +262,7 @@ type ResourceBatchGroup struct {
 }
 
 // groupResourcesForBatch groups resources that can be queried together in batch API
-func (s *AIGovScanner) groupResourcesForBatch(resources []*models.Resource) []ResourceBatchGroup {
+func (s *Scanner) groupResourcesForBatch(resources []*models.Resource) []ResourceBatchGroup {
 	groups := make(map[string]*ResourceBatchGroup)
 
 	for _, resource := range resources {
@@ -292,7 +297,7 @@ type accountDeployments struct {
 }
 
 // processBatch processes a batch of resources using batch metrics API
-func (s *AIGovScanner) processBatch(ctx context.Context, cred azcore.TokenCredential, deploymentsClient *armcognitiveservices.DeploymentsClient, resources []*models.Resource, subscriptionName string) ([][]string, error) {
+func (s *Scanner) processBatch(ctx context.Context, cred azcore.TokenCredential, deploymentsClient *armcognitiveservices.DeploymentsClient, resources []*models.Resource, subscriptionName string) ([][]string, error) {
 	if len(resources) == 0 {
 		return nil, nil
 	}
@@ -314,8 +319,23 @@ func (s *AIGovScanner) processBatch(ctx context.Context, cred azcore.TokenCreden
 		return nil, fmt.Errorf("failed to get batch metrics: %w", err)
 	}
 
-	// Fetch deployments concurrently for all resources that have metrics.
-	// Use a semaphore to bound the number of parallel ARM calls.
+	allDeployments := s.fetchAllDeployments(ctx, deploymentsClient, batchMetrics, resourceMap)
+
+	var results [][]string
+	for resourceID, hourlyMetrics := range batchMetrics {
+		resource, exists := resourceMap[resourceID]
+		if !exists {
+			continue
+		}
+		results = appendMetricRows(results, subscriptionName, resource, hourlyMetrics, allDeployments[resourceID])
+	}
+
+	return results, nil
+}
+
+// fetchAllDeployments fetches deployments concurrently for all resources that have metrics,
+// bounding parallel ARM calls with a semaphore. Resources whose fetch failed are omitted.
+func (s *Scanner) fetchAllDeployments(ctx context.Context, deploymentsClient *armcognitiveservices.DeploymentsClient, batchMetrics map[string]map[string]map[string]map[string]map[string]float64, resourceMap map[string]*models.Resource) map[string]map[string]deploymentInfo {
 	sem := make(chan struct{}, maxConcurrentDeploymentFetches)
 	deploymentsCh := make(chan accountDeployments, len(batchMetrics))
 	var wg sync.WaitGroup
@@ -334,17 +354,7 @@ func (s *AIGovScanner) processBatch(ctx context.Context, cred azcore.TokenCreden
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
-			deployments, fetchErr := s.getDeployments(ctx, deploymentsClient, res.ResourceGroup, res.Name)
-			result := accountDeployments{ResourceID: res.ID, Err: fetchErr}
-			if fetchErr == nil {
-				result.DeploymentMap = make(map[string]deploymentInfo, len(deployments))
-				for _, d := range deployments {
-					if d.Name != nil {
-						result.DeploymentMap[*d.Name] = extractDeploymentInfo(d)
-					}
-				}
-			}
-			deploymentsCh <- result
+			deploymentsCh <- s.fetchAccountDeployments(ctx, deploymentsClient, res)
 		}(resource)
 	}
 
@@ -360,7 +370,26 @@ func (s *AIGovScanner) processBatch(ctx context.Context, cred azcore.TokenCreden
 		}
 		allDeployments[ad.ResourceID] = ad.DeploymentMap
 	}
+	return allDeployments
+}
 
+func (s *Scanner) fetchAccountDeployments(ctx context.Context, deploymentsClient *armcognitiveservices.DeploymentsClient, res *models.Resource) accountDeployments {
+	deployments, fetchErr := s.getDeployments(ctx, deploymentsClient, res.ResourceGroup, res.Name)
+	result := accountDeployments{ResourceID: res.ID, Err: fetchErr}
+	if fetchErr == nil {
+		result.DeploymentMap = make(map[string]deploymentInfo, len(deployments))
+		for _, d := range deployments {
+			if d.Name != nil {
+				result.DeploymentMap[*d.Name] = extractDeploymentInfo(d)
+			}
+		}
+	}
+	return result
+}
+
+// appendMetricRows creates rows for each hour/deployment/model/status code combination of a resource.
+// depMap may be nil if the deployment fetch failed.
+func appendMetricRows(results [][]string, subscriptionName string, resource *models.Resource, hourlyMetrics map[string]map[string]map[string]map[string]float64, depMap map[string]deploymentInfo) [][]string {
 	// Default deployment info for unmatched deployments.
 	defaultInfo := deploymentInfo{
 		ModelVersion:         "N/A",
@@ -371,71 +400,53 @@ func (s *AIGovScanner) processBatch(ctx context.Context, cred azcore.TokenCreden
 		SpilloverDeployment:  "N/A",
 	}
 
-	var results [][]string
+	kind := resource.Kind
+	if kind == "" {
+		kind = "Unknown"
+	}
 
-	// Process metrics for each resource
-	for resourceID, hourlyMetrics := range batchMetrics {
-		resource, exists := resourceMap[resourceID]
-		if !exists {
-			continue
-		}
+	skuName := resource.SkuName
+	if skuName == "" {
+		skuName = "Unknown"
+	}
 
-		resourceGroup := resource.ResourceGroup
-		accountName := resource.Name
-		kind := resource.Kind
-		if kind == "" {
-			kind = "Unknown"
-		}
+	for hourKey, deploymentMetrics := range hourlyMetrics {
+		for metricDeploymentName, mdls := range deploymentMetrics {
+			// Look up deployment metadata once per deployment name, not per metric row.
+			info := defaultInfo
+			if di, ok := depMap[metricDeploymentName]; ok {
+				info = di
+			}
 
-		skuName := resource.SkuName
-		if skuName == "" {
-			skuName = "Unknown"
-		}
-
-		depMap := allDeployments[resourceID] // may be nil if fetch failed
-
-		// Create rows for each hour/deployment/model/status code combination
-		for hourKey, deploymentMetrics := range hourlyMetrics {
-			for metricDeploymentName, mdls := range deploymentMetrics {
-				// Look up deployment metadata once per deployment name, not per metric row.
-				info := defaultInfo
-				if depMap != nil {
-					if di, ok := depMap[metricDeploymentName]; ok {
-						info = di
-					}
-				}
-
-				for modelName, statusCodes := range mdls {
-					for statusCode, count := range statusCodes {
-						results = append(results, []string{
-							subscriptionName,
-							resourceGroup,
-							accountName,
-							kind,
-							skuName,
-							metricDeploymentName,
-							modelName,
-							info.ModelVersion,
-							info.ModelFormat,
-							info.SKUCapacity,
-							info.VersionUpgradeOption,
-							info.SpilloverEnabled,
-							info.SpilloverDeployment,
-							hourKey,
-							statusCode,
-							fmt.Sprintf("%.0f", count),
-						})
-					}
+			for modelName, statusCodes := range mdls {
+				for statusCode, count := range statusCodes {
+					results = append(results, []string{
+						subscriptionName,
+						resource.ResourceGroup,
+						resource.Name,
+						kind,
+						skuName,
+						metricDeploymentName,
+						modelName,
+						info.ModelVersion,
+						info.ModelFormat,
+						info.SKUCapacity,
+						info.VersionUpgradeOption,
+						info.SpilloverEnabled,
+						info.SpilloverDeployment,
+						hourKey,
+						statusCode,
+						fmt.Sprintf("%.0f", count),
+					})
 				}
 			}
 		}
 	}
-
-	return results, nil
+	return results
 }
 
 // getBatchMetricsWithStatusCodeSplit queries Azure Monitor batch API for request metrics
-func (s *AIGovScanner) getBatchMetricsWithStatusCodeSplit(ctx context.Context, cred azcore.TokenCredential, subscriptionID, region string, resourceIDs []string, hours int) (map[string]map[string]map[string]map[string]map[string]float64, error) {
+func (s *Scanner) getBatchMetricsWithStatusCodeSplit(ctx context.Context, cred azcore.TokenCredential, subscriptionID, region string, resourceIDs []string, hours int) (map[string]map[string]map[string]map[string]map[string]float64, error) {
 	// Create regional metrics client
 	endpoint := fmt.Sprintf("https://%s.metrics.monitor.azure.com", region)
 	client, err := azmetrics.NewClient(endpoint, cred, nil)
@@ -481,59 +492,9 @@ func (s *AIGovScanner) getBatchMetricsWithStatusCodeSplit(ctx context.Context, c
 		if metricData.ResourceID == nil {
 			continue
 		}
-		resourceID := *metricData.ResourceID
-
 		for _, metric := range metricData.Values {
-			if metric.TimeSeries == nil {
-				continue
-			}
-
 			for _, timeseries := range metric.TimeSeries {
-				// Extract metadata
-				statusCode := "Unknown"
-				deploymentName := "Unknown"
-				modelName := "Unknown"
-
-				if timeseries.MetadataValues != nil {
-					for _, meta := range timeseries.MetadataValues {
-						if meta.Name != nil && meta.Name.Value != nil && meta.Value != nil {
-							switch strings.ToLower(*meta.Name.Value) {
-							case "statuscode":
-								statusCode = *meta.Value
-							case "modelname":
-								modelName = *meta.Value
-							case "modeldeploymentname":
-								deploymentName = *meta.Value
-							}
-						}
-					}
-				}
-
-				// Process each data point (hourly)
-				if timeseries.Data != nil {
-					for _, data := range timeseries.Data {
-						if data.TimeStamp == nil || data.Count == nil {
-							continue
-						}
-
-						hourKey := data.TimeStamp.Format("2006-01-02 15:00")
-
-						if result[resourceID] == nil {
-							result[resourceID] = make(map[string]map[string]map[string]map[string]float64)
-						}
-						if result[resourceID][hourKey] == nil {
-							result[resourceID][hourKey] = make(map[string]map[string]map[string]float64)
-						}
-						if result[resourceID][hourKey][deploymentName] == nil {
-							result[resourceID][hourKey][deploymentName] = make(map[string]map[string]float64)
-						}
-						if result[resourceID][hourKey][deploymentName][modelName] == nil {
-							result[resourceID][hourKey][deploymentName][modelName] = make(map[string]float64)
-						}
-
-						result[resourceID][hourKey][deploymentName][modelName][statusCode] += *data.Count
-					}
-				}
+				accumulateTimeSeries(result, *metricData.ResourceID, timeseries)
 			}
 		}
 	}
@@ -541,8 +502,54 @@ func (s *AIGovScanner) getBatchMetricsWithStatusCodeSplit(ctx context.Context, c
 	return result, nil
 }
 
+// accumulateTimeSeries adds the hourly data points of a time series to result.
+func accumulateTimeSeries(result map[string]map[string]map[string]map[string]map[string]float64, resourceID string, timeseries azmetrics.TimeSeriesElement) {
+	deploymentName, modelName, statusCode := extractSeriesMetadata(timeseries)
+
+	for _, data := range timeseries.Data {
+		if data.TimeStamp == nil || data.Count == nil {
+			continue
+		}
+
+		hourKey := data.TimeStamp.Format("2006-01-02 15:00")
+
+		if result[resourceID] == nil {
+			result[resourceID] = make(map[string]map[string]map[string]map[string]float64)
+		}
+		if result[resourceID][hourKey] == nil {
+			result[resourceID][hourKey] = make(map[string]map[string]map[string]float64)
+		}
+		if result[resourceID][hourKey][deploymentName] == nil {
+			result[resourceID][hourKey][deploymentName] = make(map[string]map[string]float64)
+		}
+		if result[resourceID][hourKey][deploymentName][modelName] == nil {
+			result[resourceID][hourKey][deploymentName][modelName] = make(map[string]float64)
+		}
+
+		result[resourceID][hourKey][deploymentName][modelName][statusCode] += *data.Count
+	}
+}
+
+func extractSeriesMetadata(timeseries azmetrics.TimeSeriesElement) (deploymentName, modelName, statusCode string) {
+	statusCode, deploymentName, modelName = "Unknown", "Unknown", "Unknown"
+	for _, meta := range timeseries.MetadataValues {
+		if meta.Name == nil || meta.Name.Value == nil || meta.Value == nil {
+			continue
+		}
+		switch strings.ToLower(*meta.Name.Value) {
+		case "statuscode":
+			statusCode = *meta.Value
+		case "modelname":
+			modelName = *meta.Value
+		case "modeldeploymentname":
+			deploymentName = *meta.Value
+		}
+	}
+	return deploymentName, modelName, statusCode
+}
+
 // getDeployments retrieves all deployments for a cognitive services account
-func (s *AIGovScanner) getDeployments(ctx context.Context, client *armcognitiveservices.DeploymentsClient, resourceGroup, accountName string) ([]*armcognitiveservices.Deployment, error) {
+func (s *Scanner) getDeployments(ctx context.Context, client *armcognitiveservices.DeploymentsClient, resourceGroup, accountName string) ([]*armcognitiveservices.Deployment, error) {
 	pager := client.NewListPager(resourceGroup, accountName, nil)
 	var deployments []*armcognitiveservices.Deployment
 

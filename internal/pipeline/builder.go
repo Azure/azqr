@@ -4,7 +4,6 @@
 package pipeline
 
 import (
-	"context"
 	"time"
 
 	"github.com/Azure/azqr/internal/az"
@@ -72,11 +71,7 @@ func (b *ScanPipelineBuilder) BuildPluginOnly() *Pipeline {
 
 // NewScanContext creates a scan context from ScanParams.
 func NewScanContext(params *models.ScanParams) *ScanContext {
-	ctx, cancel := context.WithCancel(context.Background())
-
 	return &ScanContext{
-		Ctx:           ctx,
-		Cancel:        cancel,
 		StartTime:     time.Now(),
 		Params:        params,
 		ClientOptions: az.NewDefaultClientOptions(),

@@ -4,7 +4,7 @@
 package pipeline
 
 import (
-	"fmt"
+	"context"
 
 	"github.com/Azure/azqr/internal/renderers/csv"
 	"github.com/Azure/azqr/internal/renderers/excel"
@@ -18,61 +18,62 @@ type ReportRenderingStage struct {
 	*BaseStage
 }
 
+// NewReportRenderingStage creates the report rendering stage.
 func NewReportRenderingStage() *ReportRenderingStage {
 	return &ReportRenderingStage{
 		BaseStage: NewBaseStage("Report Rendering", true),
 	}
 }
 
-func (s *ReportRenderingStage) Execute(ctx *ScanContext) error {
+// Execute runs the report rendering stage.
+func (s *ReportRenderingStage) Execute(ctx context.Context, sc *ScanContext) error {
 	log.Info().Msg("Starting report rendering")
 
 	// Log data summary before rendering
 	log.Debug().
-		Int("recommendation_types", len(ctx.ReportData.Recommendations)).
-		Int("aprl_impacted_resources", len(ctx.ReportData.Graph)).
-		Int("resources", len(ctx.ReportData.Resources)).
-		Int("advisor_results", len(ctx.ReportData.Advisor)).
-		Int("defender_results", len(ctx.ReportData.Defender)).
+		Int("recommendation_types", len(sc.ReportData.Recommendations)).
+		Int("aprl_impacted_resources", len(sc.ReportData.Graph)).
+		Int("resources", len(sc.ReportData.Resources)).
+		Int("advisor_results", len(sc.ReportData.Advisor)).
+		Int("defender_results", len(sc.ReportData.Defender)).
 		Msg("Report data summary")
 
 	// Generate Excel report
-	if ctx.Params.Xlsx {
+	if sc.Params.Xlsx {
 		log.Info().Msg("Generating Excel report")
-		excel.CreateExcelReport(ctx.ReportData)
-	}
-
-	// Generate JSON report
-	if ctx.Params.Json {
-		log.Info().Msg("Generating JSON report")
-		json.CreateJsonReport(ctx.ReportData)
-	}
-
-	// Generate CSV report
-	if ctx.Params.Csv {
-		log.Info().Msg("Generating CSV report")
-		csv.CreateCsvReport(ctx.ReportData)
-	}
-
-	if ctx.Params.Sarif {
-		log.Info().Msg("Generating SARIF report")
-		if err := sarif.CreateReport(ctx.ReportData, ctx.Params.Version); err != nil {
+		if err := excel.WriteExcelReport(sc.ReportData); err != nil {
 			return err
 		}
 	}
 
-	// Generate JSON output for stdout
-	if ctx.Params.Stdout {
-		outputJson := json.CreateJsonOutput(ctx.ReportData)
-		fmt.Println(outputJson)
+	// Generate JSON report
+	if sc.Params.JSON {
+		log.Info().Msg("Generating JSON report")
+		if err := json.WriteJSONReport(sc.ReportData); err != nil {
+			return err
+		}
+	}
+
+	// Generate CSV report
+	if sc.Params.Csv {
+		log.Info().Msg("Generating CSV report")
+		if err := csv.WriteCsvReport(sc.ReportData); err != nil {
+			return err
+		}
+	}
+
+	if sc.Params.Sarif {
+		log.Info().Msg("Generating SARIF report")
+		if err := sarif.CreateReport(sc.ReportData, sc.Params.Version); err != nil {
+			return err
+		}
 	}
 
 	log.Info().
-		Bool("xlsx", ctx.Params.Xlsx).
-		Bool("json", ctx.Params.Json).
-		Bool("csv", ctx.Params.Csv).
-		Bool("stdout", ctx.Params.Stdout).
-		Bool("sarif", ctx.Params.Sarif).
+		Bool("xlsx", sc.Params.Xlsx).
+		Bool("json", sc.Params.JSON).
+		Bool("csv", sc.Params.Csv).
+		Bool("sarif", sc.Params.Sarif).
 		Msg("Report rendering completed")
 
 	return nil

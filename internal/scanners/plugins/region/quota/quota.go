@@ -91,7 +91,7 @@ func (n *usageName) UnmarshalJSON(data []byte) error {
 // Returns nil, nil when the subscription or endpoint is not supported by the RP
 // (HTTP 400, 404, 405), or returns HTTP 409 SubscriptionHasNoUsages.
 // Callers should treat nil as "no data available".
-func fetchUsages(ctx context.Context, httpClient *az.HttpClient, subscriptionID, region, provider, apiVersion string, keepFn func(usageItem) bool) ([]UsageEntry, error) {
+func fetchUsages(ctx context.Context, httpClient *az.HTTPClient, subscriptionID, region, provider, apiVersion string, keepFn func(usageItem) bool) ([]UsageEntry, error) {
 	startURL := fmt.Sprintf(
 		"https://management.azure.com/subscriptions/%s/providers/%s/locations/%s/usages?api-version=%s",
 		subscriptionID, provider, region, apiVersion,

@@ -11,12 +11,12 @@ import (
 )
 
 func handleScanPrompt() func(context.Context, mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-	return func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+	return func(_ context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
 		subID := request.Params.Arguments["subscription_id"]
 		prompt := `Perform a comprehensive azqr scan for Azure subscription %s.
 
 Please:
-1. Use the scan tool to analyze Azure resources against Well-Architected Framework
+1. Start a scan with azqr_start_scan (subscriptions: pass the id above as returned by azqr_list_scopes), wait with azqr_get_scan (waitSeconds), then review azqr_get_session and drill down with azqr_find_findings
 2. Analyze the results focusing on:
    - Critical and high-severity recommendations
    - Security posture from Microsoft Defender for Cloud

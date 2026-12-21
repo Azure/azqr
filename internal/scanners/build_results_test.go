@@ -26,9 +26,9 @@ func (fakeScanner) ResourceTypes() []string {
 }
 
 func registerTestScanners() {
-	models.ScannerList = map[string][]models.IAzureScanner{
+	models.ReplaceScanners(map[string][]models.IAzureScanner{
 		"fake": {fakeScanner{}},
-	}
+	})
 }
 
 // includeAllFilters returns a filter that includes the registered test
@@ -132,7 +132,7 @@ func TestBuildDefenderRecommendations(t *testing.T) {
 		t.Fatalf("expected dedup to 1 result, got %d", len(got))
 	}
 	r := got[0]
-	if r.SubscriptionId != "sub1" || r.SubscriptionName != "Sub One" {
+	if r.SubscriptionID != "sub1" || r.SubscriptionName != "Sub One" {
 		t.Errorf("subscription mapping wrong: %+v", r)
 	}
 	if r.AzPortalLink != "https://portal.azure.com/x" {
@@ -141,7 +141,7 @@ func TestBuildDefenderRecommendations(t *testing.T) {
 	if r.RecommendationName != "Encrypt data" || r.RecommendationSeverity != "High" || r.Category != "Security" {
 		t.Errorf("field mapping wrong: %+v", r)
 	}
-	if r.ResourceId != storageID {
+	if r.ResourceID != storageID {
 		t.Errorf("resource id mapping wrong: %+v", r)
 	}
 }
@@ -243,4 +243,3 @@ func TestBuildResources(t *testing.T) {
 		}
 	})
 }
-

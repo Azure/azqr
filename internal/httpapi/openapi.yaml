@@ -1,0 +1,1170 @@
+openapi: 3.0.3
+info:
+  title: azqr UI API
+  version: 1.0.0
+  description: >
+    Local JSON API served by `azqr ui`. Every /api/v1 request needs the launch token, sent as the
+    azqr_token cookie (set by opening the launch URL), an `Authorization: Bearer` header, or an
+    `X-Azqr-Token` header. Requests with an unexpected Host or Origin header get 403. Subscription
+    IDs are masked unless the server was started with --unmask (see /info). Unknown /api/ paths,
+    including a wrong method on a known path, return a 404 error body.
+servers:
+  - url: /api/v1
+security:
+  - bearer: []
+  - cookie: []
+paths:
+  /info:
+    get:
+      operationId: getInfo
+      summary: Server version and masking mode
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Info' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /sessions:
+    get:
+      operationId: listSessions
+      summary: List sessions, newest first unless sortBy says otherwise
+      parameters:
+        - { name: scopeId, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: kind, in: query, schema: { type: string } }
+        - { name: since, in: query, schema: { type: string, format: date-time } }
+        - { name: until, in: query, schema: { type: string, format: date-time } }
+        - { name: sortBy, in: query, description: 'started_at (default), status, kind, duration_ms, resources_count, impacted_resources. Unknown counts sort last; ties break on started_at then id, newest first.', schema: { type: string, enum: [started_at, status, kind, duration_ms, resources_count, impacted_resources] } }
+        - { name: sortDesc, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Offset' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SessionPage' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+  /sessions/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+    get:
+      operationId: getSession
+      summary: Get one session
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteSession
+      summary: Delete a session and its data
+      parameters:
+        - { name: confirm, in: query, required: true, description: Must equal the session id., schema: { type: string } }
+      responses:
+        '204': { description: Deleted }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /sessions/{id}/overview:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+    get:
+      operationId: getOverview
+      summary: Session with dashboard aggregates and stage runs
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Overview' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /sessions/{id}/resources:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+    get:
+      operationId: listResources
+      summary: Page through discovered resources
+      parameters:
+        - { name: type, in: query, style: form, explode: true, description: 'Repeatable (OR within the parameter, AND across parameters); at most 50 values.', schema: { type: array, maxItems: 50, items: { type: string } } }
+        - { name: subscriptionId, in: query, style: form, explode: true, description: 'Repeatable (OR within the parameter, AND across parameters); at most 50 values.', schema: { type: array, maxItems: 50, items: { type: string } } }
+        - { name: resourceGroup, in: query, style: form, explode: true, description: 'Repeatable (OR within the parameter, AND across parameters); at most 50 values.', schema: { type: array, maxItems: 50, items: { type: string } } }
+        - { name: location, in: query, style: form, explode: true, description: 'Repeatable (OR within the parameter, AND across parameters); at most 50 values.', schema: { type: array, maxItems: 50, items: { type: string } } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: sortBy, in: query, description: 'id, name, type, location, resource_group, subscription_id', schema: { type: string } }
+        - { name: sortDesc, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Offset' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ResourcePage' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /sessions/{id}/recommendations:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+    get:
+      operationId: listRecommendations
+      summary: Page through recommendation results
+      parameters:
+        - { name: impact, in: query, style: form, explode: true, description: 'Repeatable (OR within the parameter, AND across parameters); at most 50 values.', schema: { type: array, maxItems: 50, items: { type: string } } }
+        - { name: category, in: query, style: form, explode: true, description: 'Repeatable (OR within the parameter, AND across parameters); at most 50 values.', schema: { type: array, maxItems: 50, items: { type: string } } }
+        - { name: source, in: query, style: form, explode: true, description: 'Repeatable (OR within the parameter, AND across parameters); at most 50 values.', schema: { type: array, maxItems: 50, items: { type: string } } }
+        - { name: resourceType, in: query, style: form, explode: true, description: 'Repeatable (OR within the parameter, AND across parameters); at most 50 values.', schema: { type: array, maxItems: 50, items: { type: string } } }
+        - { name: subscriptionId, in: query, style: form, explode: true, description: 'Repeatable (OR within the parameter, AND across parameters); at most 50 values.', schema: { type: array, maxItems: 50, items: { type: string } } }
+        - { name: resourceGroup, in: query, style: form, explode: true, description: 'Repeatable (OR within the parameter, AND across parameters); at most 50 values.', schema: { type: array, maxItems: 50, items: { type: string } } }
+        - { name: recommendationId, in: query, schema: { type: string } }
+        - { name: resourceId, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: sortBy, in: query, description: 'recommendation_id, resource_id, impact, category, source, resource_type, subscription_id, resource_group, name', schema: { type: string } }
+        - { name: sortDesc, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Offset' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RecommendationPage' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /sessions/{id}/recommendations/grouped:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+    get:
+      operationId: listRecommendationGroups
+      summary: Page through recommendation results grouped by recommendation
+      description: Accepts the filters of /recommendations. Each item counts the distinct (case-insensitive) resource IDs it impacts within the filtered rows; total counts groups.
+      parameters:
+        - { name: impact, in: query, style: form, explode: true, description: 'Repeatable (OR within the parameter, AND across parameters); at most 50 values.', schema: { type: array, maxItems: 50, items: { type: string } } }
+        - { name: category, in: query, style: form, explode: true, description: 'Repeatable (OR within the parameter, AND across parameters); at most 50 values.', schema: { type: array, maxItems: 50, items: { type: string } } }
+        - { name: source, in: query, style: form, explode: true, description: 'Repeatable (OR within the parameter, AND across parameters); at most 50 values.', schema: { type: array, maxItems: 50, items: { type: string } } }
+        - { name: resourceType, in: query, style: form, explode: true, description: 'Repeatable (OR within the parameter, AND across parameters); at most 50 values.', schema: { type: array, maxItems: 50, items: { type: string } } }
+        - { name: subscriptionId, in: query, style: form, explode: true, description: 'Repeatable (OR within the parameter, AND across parameters); at most 50 values.', schema: { type: array, maxItems: 50, items: { type: string } } }
+        - { name: resourceGroup, in: query, style: form, explode: true, description: 'Repeatable (OR within the parameter, AND across parameters); at most 50 values.', schema: { type: array, maxItems: 50, items: { type: string } } }
+        - { name: recommendationId, in: query, schema: { type: string } }
+        - { name: resourceId, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: sortBy, in: query, description: 'impacted (default, descending, then impact), impact, recommendation, category, resource_type, recommendation_id', schema: { type: string, enum: [impacted, impact, recommendation, category, resource_type, recommendation_id] } }
+        - { name: sortDesc, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Offset' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RecommendationGroupPage' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /sessions/{id}/resource-recommendations:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+    get:
+      operationId: listResourceRecommendations
+      summary: All recommendations for one resource
+      parameters:
+        - { name: resourceId, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Recommendation' } } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /sessions/{id}/resource:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+    get:
+      operationId: getResourceDetail
+      summary: One resource with its findings from every per-resource source
+      description: >-
+        Returns the resource and its azqr/APRL recommendations, Azure Advisor recommendations,
+        Defender for Cloud recommendations, and Azure Policy results. The resource ID matches
+        case-insensitively and may be masked. Returns 404 when the ID is neither a discovered
+        resource nor has any finding.
+      parameters:
+        - { name: resourceId, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ResourceDetail' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /sessions/{id}/filters:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+    get:
+      operationId: getFilterOptions
+      summary: Distinct values for filter dropdowns, with unfiltered per-value counts
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FilterOptions' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /sessions/{id}/source-filters:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+    get:
+      operationId: getSourceFilterOptions
+      summary: Distinct values for the Advisor, Defender, Policy, Arc SQL, and Cost filter dropdowns
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SourceFilterOptions' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /sessions/{id}/advisor:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+    get:
+      operationId: listAdvisor
+      summary: Page through Azure Advisor recommendations
+      parameters:
+        - { name: subscriptionId, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: impact, in: query, schema: { type: string } }
+        - { name: type, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: sortBy, in: query, description: 'recommendation_id, resource_id, name, type, category, impact, subscription_id', schema: { type: string } }
+        - { name: sortDesc, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Offset' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AdvisorPage' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /sessions/{id}/defender/plans:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+    get:
+      operationId: listDefenderPlans
+      summary: Page through Defender for Cloud plan statuses
+      parameters:
+        - { name: subscriptionId, in: query, schema: { type: string } }
+        - { name: tier, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: sortBy, in: query, description: 'name, tier, subscription_id, subscription_name', schema: { type: string } }
+        - { name: sortDesc, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Offset' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DefenderPlanPage' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /sessions/{id}/defender/recommendations:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+    get:
+      operationId: listDefenderRecommendations
+      summary: Page through Defender for Cloud recommendations
+      parameters:
+        - { name: subscriptionId, in: query, schema: { type: string } }
+        - { name: severity, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: resourceType, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: sortBy, in: query, description: 'recommendation_name, resource_name, resource_type, category, severity, subscription_id, resource_group', schema: { type: string } }
+        - { name: sortDesc, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Offset' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DefenderRecommendationPage' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /sessions/{id}/policy:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+    get:
+      operationId: listPolicy
+      summary: Page through Azure Policy compliance results
+      parameters:
+        - { name: subscriptionId, in: query, schema: { type: string } }
+        - { name: complianceState, in: query, schema: { type: string } }
+        - { name: policy, in: query, description: Policy display name., schema: { type: string } }
+        - { name: type, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: sortBy, in: query, description: 'resource_id, name, type, policy_name, compliance_state, subscription_id, resource_group, time_stamp', schema: { type: string } }
+        - { name: sortDesc, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Offset' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PolicyPage' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /sessions/{id}/arc-sql:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+    get:
+      operationId: listArcSql
+      summary: Page through Arc-enabled SQL Server instances
+      parameters:
+        - { name: subscriptionId, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: edition, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: sortBy, in: query, description: 'server, instance, status, version, edition, license, subscription_id, resource_group', schema: { type: string } }
+        - { name: sortDesc, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Offset' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ArcSqlPage' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /sessions/{id}/costs:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+    get:
+      operationId: listCosts
+      summary: Page through cost rows (one per subscription and service)
+      parameters:
+        - { name: subscriptionId, in: query, schema: { type: string } }
+        - { name: service, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: sortBy, in: query, description: 'service, subscription_id, value (numeric)', schema: { type: string } }
+        - { name: sortDesc, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Offset' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CostPage' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /sessions/{id}/costs/summary:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+    get:
+      operationId: getCostSummary
+      summary: Cost totals per currency by subscription and service
+      parameters:
+        - { name: subscriptionId, in: query, schema: { type: string } }
+        - { name: service, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CostSummary' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /plugins:
+    get:
+      operationId: listPlugins
+      summary: Plugins that can be enabled for a scan
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PluginList' } } } }
+  /sessions/{id}/plugins:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+    get:
+      operationId: listSessionPlugins
+      summary: Plugins that ran in the session, with their result sheets and partial status
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PluginRunList' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /sessions/{id}/plugins/{plugin}/sheets/{sheet}:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+      - { name: plugin, in: path, required: true, schema: { type: string } }
+      - { name: sheet, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getPluginTable
+      summary: One plugin result sheet as a generic table
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PluginTable' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /sessions/{id}/export:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+    get:
+      operationId: exportSession
+      summary: Download the session as a report file
+      description: CSV is delivered as a zip archive of the CSV files.
+      parameters:
+        - { name: format, in: query, required: true, schema: { type: string, enum: [xlsx, csv, json, sarif] } }
+      responses:
+        '200':
+          description: The report file
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+            application/zip: { schema: { type: string, format: binary } }
+            application/json: { schema: { type: string, format: binary } }
+            application/sarif+json: { schema: { type: string, format: binary } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /compare:
+    get:
+      operationId: compareSessions
+      summary: Compare two sessions
+      parameters:
+        - { name: source, in: query, required: true, schema: { type: string } }
+        - { name: target, in: query, required: true, schema: { type: string } }
+        - { name: section, in: query, schema: { type: string, enum: [resources, recommendations] } }
+        - { name: changeType, in: query, schema: { type: string, enum: [added, removed, changed] } }
+        - { name: resourceType, in: query, schema: { type: string } }
+        - { name: impact, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Offset' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Comparison' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /compare/findings:
+    get:
+      operationId: compareFindings
+      summary: Findings that are new, resolved or unchanged between two sessions
+      description: A finding is a (recommendation, resource) pair matched case-insensitively, with SLA findings excluded. Items sort by change (new, resolved, unchanged), impact, recommendation, then resource. The summary is unfiltered. Resource IDs are masked unless the server runs with --unmask.
+      parameters:
+        - { name: source, in: query, required: true, schema: { type: string } }
+        - { name: target, in: query, required: true, schema: { type: string } }
+        - { name: change, in: query, description: 'Omit for all three', schema: { type: string, enum: [new, resolved, unchanged] } }
+        - { name: impact, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: resourceType, in: query, schema: { type: string } }
+        - { name: search, in: query, description: 'Case-insensitive substring of the recommendation text, resource ID or name', schema: { type: string } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Offset' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FindingComparison' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /trends:
+    get:
+      operationId: getTrends
+      summary: Headline counts of a scope's sessions, oldest first
+      parameters:
+        - { name: scope, in: query, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/TrendPoint' } } } } }
+        '400': { $ref: '#/components/responses/Error' }
+  /scans:
+    get:
+      operationId: listScans
+      summary: Scan jobs of this server run, newest first
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ScanJob' } } } } }
+    post:
+      operationId: startScan
+      summary: Start a scan
+      description: Only one scan runs at a time. Requests from a browser need the Origin header, which browsers add.
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/ScanRequest' } }
+      responses:
+        '201':
+          description: Scan started
+          headers:
+            Location: { schema: { type: string } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/ScanJob' } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /scans/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ScanId' }
+    get:
+      operationId: getScan
+      summary: Get one scan job
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ScanJob' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /scans/{id}/cancel:
+    parameters:
+      - { $ref: '#/components/parameters/ScanId' }
+    post:
+      operationId: cancelScan
+      summary: Ask a running scan to stop
+      responses:
+        '202': { description: Cancellation requested, content: { application/json: { schema: { $ref: '#/components/schemas/ScanJob' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /scans/{id}/events:
+    parameters:
+      - { $ref: '#/components/parameters/ScanId' }
+    get:
+      operationId: streamScanEvents
+      summary: Server-sent events for a scan
+      description: >
+        Each message has `id` (the event seq), `event` (started, session, stage, or finished) and
+        `data` (a JobEvent JSON object). The stream replays past events, sends `: ping` comments
+        every 15 seconds, and closes after `finished`. Reconnect with Last-Event-ID to skip events
+        already seen, and read GET /scans/{id} if the stream closed without `finished`.
+      parameters:
+        - { name: Last-Event-ID, in: header, schema: { type: string } }
+        - { name: lastEventId, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Event stream, content: { text/event-stream: { schema: { type: string } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /scopes:
+    get:
+      operationId: listScopes
+      summary: Subscriptions and management groups the Azure credential can see
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ScopeList' } } } }
+        '503': { $ref: '#/components/responses/Error' }
+  /openapi.yaml:
+    get:
+      operationId: getOpenAPI
+      summary: This document
+      responses:
+        '200': { description: OK, content: { application/yaml: { schema: { type: string } } } }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+    cookie: { type: apiKey, in: cookie, name: azqr_token }
+  parameters:
+    SessionId: { name: id, in: path, required: true, schema: { type: string } }
+    ScanId: { name: id, in: path, required: true, schema: { type: string } }
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 0 } }
+    Offset: { name: offset, in: query, schema: { type: integer, minimum: 0 } }
+  responses:
+    Error:
+      description: Error
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [not_found, invalid_argument, conflict, unavailable, internal, unauthorized, forbidden, payload_too_large]
+            message: { type: string }
+    Info:
+      type: object
+      required: [version, unmask]
+      properties:
+        version: { type: string }
+        unmask: { type: boolean }
+    PageMeta:
+      type: object
+      required: [total, limit, offset, hasMore]
+      properties:
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+        hasMore: { type: boolean }
+        nextOffset: { type: integer }
+    SessionParams:
+      type: object
+      properties:
+        managementGroups: { type: array, items: { type: string } }
+        subscriptions: { type: array, items: { type: string } }
+        resourceGroups: { type: array, items: { type: string } }
+        scannerKeys: { type: array, items: { type: string } }
+        enabledStages: { type: array, items: { type: string } }
+    Session:
+      type: object
+      required: [id, kind, trigger, status, azqrVersion, params, startedAt]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        trigger: { type: string }
+        status: { type: string }
+        azqrVersion: { type: string }
+        params: { $ref: '#/components/schemas/SessionParams' }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+        durationMs: { type: integer, format: int64 }
+        errorMessage: { type: string }
+        scopeId: { type: string }
+        tenantId: { type: string }
+        heartbeatAt: { type: string, format: date-time }
+    SessionCounts:
+      type: object
+      required: [resources, impactedResources, impactedHigh, impactedMedium, impactedLow]
+      properties:
+        resources: { type: integer }
+        impactedResources: { type: integer }
+        impactedHigh: { type: integer }
+        impactedMedium: { type: integer }
+        impactedLow: { type: integer }
+    SessionListItem:
+      allOf:
+        - $ref: '#/components/schemas/Session'
+        - type: object
+          properties:
+            counts: { $ref: '#/components/schemas/SessionCounts' }
+    SessionPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/SessionListItem' } }
+    StageRun:
+      type: object
+      required: [stageName, position, status]
+      properties:
+        stageName: { type: string }
+        position: { type: integer }
+        status: { type: string }
+        durationMs: { type: integer, format: int64 }
+        errorMessage: { type: string }
+    Count:
+      type: object
+      required: [key, count]
+      properties:
+        key: { type: string }
+        count: { type: integer }
+    TopRecommendation:
+      type: object
+      properties:
+        recommendationId: { type: string }
+        recommendation: { type: string }
+        impact: { type: string }
+        category: { type: string }
+        resourceType: { type: string }
+        impactedResources: { type: integer }
+    Aggregates:
+      type: object
+      properties:
+        resources: { type: integer }
+        impactedResources: { type: integer }
+        recommendationsFound: { type: integer }
+        impactedByImpact: { type: array, items: { $ref: '#/components/schemas/Count' } }
+        impactedByCategory: { type: array, items: { $ref: '#/components/schemas/Count' } }
+        impactedBySubscription: { type: array, items: { $ref: '#/components/schemas/Count' } }
+        impactedByType: { type: array, items: { $ref: '#/components/schemas/Count' } }
+        topRecommendations: { type: array, items: { $ref: '#/components/schemas/TopRecommendation' } }
+        resourcesByType: { type: array, items: { $ref: '#/components/schemas/Count' } }
+        resourcesByLocation: { type: array, items: { $ref: '#/components/schemas/Count' } }
+    SourceCounts:
+      type: object
+      required: [advisor, defenderPlans, defenderRecommendations, policy, arcSql, cost, plugins]
+      properties:
+        advisor: { type: integer }
+        defenderPlans: { type: integer }
+        defenderRecommendations: { type: integer }
+        policy: { type: integer }
+        arcSql: { type: integer }
+        cost: { type: integer }
+        plugins: { type: integer }
+    PluginOption:
+      type: object
+      required: [key, description]
+      properties:
+        key: { type: string, description: 'Passed as the stage parameter plugin.<key>=<value>' }
+        description: { type: string }
+    PluginInfo:
+      type: object
+      required: [name, description, type, options]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        version: { type: string }
+        type: { type: string }
+        options: { type: array, items: { $ref: '#/components/schemas/PluginOption' } }
+    PluginList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/PluginInfo' } }
+    PluginSheetInfo:
+      type: object
+      required: [name, rows]
+      properties:
+        name: { type: string }
+        rows: { type: integer }
+    PluginRun:
+      type: object
+      required: [name, partial, partialReasons, sheets]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        partial: { type: boolean, description: 'Results are usable but incomplete' }
+        partialReasons: { type: array, items: { type: string } }
+        sheets: { type: array, items: { $ref: '#/components/schemas/PluginSheetInfo' } }
+    PluginRunList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/PluginRun' } }
+    PluginTable:
+      type: object
+      required: [plugin, sheet, columns, rows]
+      properties:
+        plugin: { type: string }
+        sheet: { type: string }
+        columns: { type: array, items: { type: string } }
+        rows: { type: array, items: { type: array, items: { type: string } } }
+    ResourceDetail:
+      type: object
+      required: [resource, recommendations, advisor, defender, policy]
+      properties:
+        resource:
+          description: The discovered resource, or null when the ID only has findings
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Resource'
+        recommendations: { type: array, items: { $ref: '#/components/schemas/Recommendation' } }
+        advisor: { type: array, items: { $ref: '#/components/schemas/AdvisorRecommendation' } }
+        defender: { type: array, items: { $ref: '#/components/schemas/DefenderRecommendation' } }
+        policy: { type: array, items: { $ref: '#/components/schemas/PolicyResult' } }
+    Overview:
+      type: object
+      required: [session, aggregates, sourceCounts, stages]
+      properties:
+        session: { $ref: '#/components/schemas/Session' }
+        aggregates: { $ref: '#/components/schemas/Aggregates' }
+        sourceCounts: { $ref: '#/components/schemas/SourceCounts' }
+        stages: { type: array, items: { $ref: '#/components/schemas/StageRun' } }
+        previousSessionId:
+          type: string
+          description: >-
+            Most recent earlier completed or partial session with the same non-empty scope,
+            ordered by start time and then ID. Absent when there is none.
+        delta:
+          $ref: '#/components/schemas/OverviewDelta'
+        score:
+          $ref: '#/components/schemas/PostureScore'
+    OverviewDelta:
+      type: object
+      description: >-
+        Current value minus the previous session's value for each headline count. Present only
+        when previousSessionId is present.
+      required: [resources, impactedResources, recommendationsFound, impactedHigh, impactedMedium, impactedLow]
+      properties:
+        resources: { type: integer }
+        impactedResources: { type: integer }
+        recommendationsFound: { type: integer }
+        impactedHigh: { type: integer }
+        impactedMedium: { type: integer }
+        impactedLow: { type: integer }
+    PostureScore:
+      type: object
+      description: >-
+        Share of discovered, non-excluded resources with no finding, as a percentage rounded to
+        one decimal place. Findings exclude the SLA category and are de-duplicated by
+        recommendation and resource; resource IDs match case-insensitively and findings on
+        resources that were not discovered do not count. Absent when the session has no
+        discovered resources.
+      required: [overall, healthyResources, totalResources, byCategory]
+      properties:
+        overall:
+          type: number
+          description: 100 × healthyResources / totalResources.
+        healthyResources: { type: integer }
+        totalResources: { type: integer }
+        byCategory:
+          type: array
+          description: Categories with at least one finding on a discovered resource, ordered by name.
+          items: { $ref: '#/components/schemas/CategoryScore' }
+    CategoryScore:
+      type: object
+      required: [category, score, unhealthyResources]
+      properties:
+        category: { type: string }
+        score:
+          type: number
+          description: 100 × (totalResources − unhealthyResources) / totalResources.
+        unhealthyResources:
+          type: integer
+          description: Distinct resources with at least one finding in the category.
+    AdvisorRecommendation:
+      type: object
+      required: [recommendationId, resourceId, subscriptionId, type, name, category, impact, description]
+      properties:
+        recommendationId: { type: string }
+        resourceId: { type: string }
+        subscriptionId: { type: string }
+        subscriptionName: { type: string }
+        type: { type: string }
+        name: { type: string }
+        category: { type: string }
+        impact: { type: string }
+        description: { type: string }
+    AdvisorPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/AdvisorRecommendation' } }
+    DefenderPlan:
+      type: object
+      required: [subscriptionId, name, tier]
+      properties:
+        subscriptionId: { type: string }
+        subscriptionName: { type: string }
+        name: { type: string }
+        tier: { type: string }
+    DefenderPlanPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/DefenderPlan' } }
+    DefenderRecommendation:
+      type: object
+      required: [recommendationName, resourceId, subscriptionId, resourceGroup, resourceType, resourceName, category, severity]
+      properties:
+        recommendationName: { type: string }
+        resourceId: { type: string }
+        subscriptionId: { type: string }
+        subscriptionName: { type: string }
+        resourceGroup: { type: string }
+        resourceType: { type: string }
+        resourceName: { type: string }
+        category: { type: string }
+        severity: { type: string }
+        actionDescription: { type: string }
+        remediationDescription: { type: string }
+        portalLink: { type: string }
+    DefenderRecommendationPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/DefenderRecommendation' } }
+    PolicyResult:
+      type: object
+      required: [resourceId, subscriptionId, resourceGroup, type, name, policyDisplayName, complianceState, policyAssignmentId]
+      properties:
+        resourceId: { type: string }
+        subscriptionId: { type: string }
+        subscriptionName: { type: string }
+        resourceGroup: { type: string }
+        type: { type: string }
+        name: { type: string }
+        policyDisplayName: { type: string }
+        policyDescription: { type: string }
+        complianceState: { type: string }
+        timeStamp: { type: string }
+        policyDefinitionName: { type: string }
+        policyDefinitionId: { type: string }
+        policyAssignmentName: { type: string }
+        policyAssignmentId: { type: string }
+    PolicyPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/PolicyResult' } }
+    ArcSqlInstance:
+      type: object
+      required: [azureArcServer, sqlInstance, subscriptionId, resourceGroup, status, version, edition]
+      properties:
+        azureArcServer: { type: string }
+        sqlInstance: { type: string }
+        subscriptionId: { type: string }
+        subscriptionName: { type: string }
+        resourceGroup: { type: string }
+        status: { type: string }
+        version: { type: string }
+        build: { type: string }
+        patchLevel: { type: string }
+        edition: { type: string }
+        vCores: { type: string }
+        license: { type: string }
+        dpsStatus: { type: string }
+        telStatus: { type: string }
+        defenderStatus: { type: string }
+    ArcSqlPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/ArcSqlInstance' } }
+    CostItem:
+      type: object
+      required: [subscriptionId, serviceName, value, currency]
+      properties:
+        subscriptionId: { type: string }
+        subscriptionName: { type: string }
+        serviceName: { type: string }
+        value: { type: string, description: The amount as recorded. }
+        currency: { type: string }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+    CostPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/CostItem' } }
+    CostBucket:
+      type: object
+      required: [key, total]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        total: { type: number, format: double }
+    CostTotals:
+      type: object
+      required: [currency, total, bySubscription, byService]
+      properties:
+        currency: { type: string }
+        total: { type: number, format: double }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        bySubscription: { type: array, items: { $ref: '#/components/schemas/CostBucket' } }
+        byService: { type: array, items: { $ref: '#/components/schemas/CostBucket' } }
+    CostSummary:
+      type: object
+      required: [currencies]
+      properties:
+        currencies: { type: array, items: { $ref: '#/components/schemas/CostTotals' } }
+    SourceFilterOptions:
+      type: object
+      required: [subscriptions, advisorCategories, advisorImpacts, advisorTypes, defenderTiers, defenderSeverities, defenderCategories, defenderResourceTypes, policyStates, policyNames, policyTypes, arcStatuses, arcEditions, costServices]
+      properties:
+        subscriptions:
+          type: array
+          items:
+            type: object
+            required: [id]
+            properties:
+              id: { type: string }
+              name: { type: string }
+        advisorCategories: { type: array, items: { type: string } }
+        advisorImpacts: { type: array, items: { type: string } }
+        advisorTypes: { type: array, items: { type: string } }
+        defenderTiers: { type: array, items: { type: string } }
+        defenderSeverities: { type: array, items: { type: string } }
+        defenderCategories: { type: array, items: { type: string } }
+        defenderResourceTypes: { type: array, items: { type: string } }
+        policyStates: { type: array, items: { type: string } }
+        policyNames: { type: array, items: { type: string } }
+        policyTypes: { type: array, items: { type: string } }
+        arcStatuses: { type: array, items: { type: string } }
+        arcEditions: { type: array, items: { type: string } }
+        costServices: { type: array, items: { type: string } }
+    Resource:
+      type: object
+      required: [id, subscriptionId, resourceGroup, type, location, name]
+      properties:
+        id: { type: string }
+        subscriptionId: { type: string }
+        resourceGroup: { type: string }
+        type: { type: string }
+        location: { type: string }
+        name: { type: string }
+        skuName: { type: string }
+        skuTier: { type: string }
+        skuFamily: { type: string }
+        skuCapacity: { type: integer }
+        kind: { type: string }
+        tags: { type: object, additionalProperties: { type: string } }
+        sla: { type: string }
+    ResourcePage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Resource' } }
+    Recommendation:
+      type: object
+      required: [recommendationId, resourceType, recommendation, resourceId, subscriptionId, resourceGroup, name, category, impact, source]
+      properties:
+        recommendationId: { type: string }
+        resourceType: { type: string }
+        recommendation: { type: string }
+        longDescription: { type: string }
+        potentialBenefits: { type: string }
+        resourceId: { type: string }
+        subscriptionId: { type: string }
+        subscriptionName: { type: string }
+        resourceGroup: { type: string }
+        name: { type: string }
+        tags: { type: string }
+        category: { type: string }
+        impact: { type: string }
+        learn: { type: string }
+        params: { type: array, items: { type: string } }
+        automationAvailable: { type: string }
+        source: { type: string }
+    RecommendationPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Recommendation' } }
+    RecommendationGroup:
+      type: object
+      required: [recommendationId, recommendation, impact, category, resourceType, source, impactedResources]
+      properties:
+        recommendationId: { type: string }
+        recommendation: { type: string }
+        impact: { type: string }
+        category: { type: string }
+        resourceType: { type: string }
+        source: { type: string }
+        impactedResources: { type: integer }
+    RecommendationGroupPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/RecommendationGroup' } }
+    FilterOptions:
+      type: object
+      required: [facets]
+      properties:
+        impacts: { type: array, items: { type: string } }
+        categories: { type: array, items: { type: string } }
+        sources: { type: array, items: { type: string } }
+        resourceTypes: { type: array, items: { type: string } }
+        resourceGroups: { type: array, items: { type: string } }
+        locations: { type: array, items: { type: string } }
+        subscriptions:
+          type: array
+          items:
+            type: object
+            required: [id]
+            properties:
+              id: { type: string }
+              name: { type: string }
+        facets: { $ref: '#/components/schemas/Facets' }
+    FacetCount:
+      type: object
+      required: [key, count]
+      properties:
+        key: { type: string, description: 'Filter value; subscription IDs are masked like subscriptions[].id.' }
+        count: { type: integer }
+    Facets:
+      type: object
+      description: >-
+        Per-value counts across the whole session (not narrowed by other filters). Each
+        recommendations count equals the /recommendations total for that single value, and each
+        resources count equals the /resources total for that single value.
+      required: [recommendations, resources]
+      properties:
+        recommendations:
+          type: object
+          required: [impact, category, source, resourceType, subscriptionId, resourceGroup]
+          properties:
+            impact: { type: array, items: { $ref: '#/components/schemas/FacetCount' } }
+            category: { type: array, items: { $ref: '#/components/schemas/FacetCount' } }
+            source: { type: array, items: { $ref: '#/components/schemas/FacetCount' } }
+            resourceType: { type: array, items: { $ref: '#/components/schemas/FacetCount' } }
+            subscriptionId: { type: array, items: { $ref: '#/components/schemas/FacetCount' } }
+            resourceGroup: { type: array, items: { $ref: '#/components/schemas/FacetCount' } }
+        resources:
+          type: object
+          required: [type, subscriptionId, resourceGroup, location]
+          properties:
+            type: { type: array, items: { $ref: '#/components/schemas/FacetCount' } }
+            subscriptionId: { type: array, items: { $ref: '#/components/schemas/FacetCount' } }
+            resourceGroup: { type: array, items: { $ref: '#/components/schemas/FacetCount' } }
+            location: { type: array, items: { $ref: '#/components/schemas/FacetCount' } }
+    TrendPoint:
+      type: object
+      required: [sessionId, startedAt, status, counts]
+      properties:
+        sessionId: { type: string }
+        startedAt: { type: string, format: date-time }
+        status: { type: string }
+        counts: { $ref: '#/components/schemas/SessionCounts' }
+        byImpact: { type: object, additionalProperties: { type: integer } }
+    ResourceChange:
+      type: object
+      properties:
+        resourceId: { type: string }
+        type: { type: string }
+        name: { type: string }
+        resourceGroup: { type: string }
+        changeType: { type: string }
+    RecommendationChange:
+      type: object
+      properties:
+        recommendationId: { type: string }
+        recommendation: { type: string }
+        category: { type: string }
+        impact: { type: string }
+        resourceType: { type: string }
+        oldImpactedResources: { type: integer }
+        newImpactedResources: { type: integer }
+        impactedResourcesDiff: { type: integer }
+        changeType: { type: string }
+    Comparison:
+      type: object
+      properties:
+        sourceSessionId: { type: string }
+        targetSessionId: { type: string }
+        summary:
+          type: object
+          properties:
+            resourcesAdded: { type: integer }
+            resourcesRemoved: { type: integer }
+            recommendationsAdded: { type: integer }
+            recommendationsRemoved: { type: integer }
+            recommendationsChanged: { type: integer }
+        resourceChanges: { type: array, items: { $ref: '#/components/schemas/ResourceChange' } }
+        resourceTotal: { type: integer }
+        recommendationChanges: { type: array, items: { $ref: '#/components/schemas/RecommendationChange' } }
+        recommendationTotal: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+    FindingChange:
+      type: object
+      required: [change, recommendationId, recommendation, impact, category, resourceType, resourceId, name]
+      properties:
+        change: { type: string, enum: [new, resolved, unchanged] }
+        recommendationId: { type: string }
+        recommendation: { type: string }
+        impact: { type: string }
+        category: { type: string }
+        resourceType: { type: string }
+        resourceId: { type: string }
+        name: { type: string }
+    FindingComparison:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [sourceSessionId, targetSessionId, summary, items]
+          properties:
+            sourceSessionId: { type: string }
+            targetSessionId: { type: string }
+            summary:
+              type: object
+              required: [new, resolved, unchanged]
+              properties:
+                new: { type: integer }
+                resolved: { type: integer }
+                unchanged: { type: integer }
+            items: { type: array, items: { $ref: '#/components/schemas/FindingChange' } }
+    ScanRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        managementGroups: { type: array, items: { type: string } }
+        subscriptions: { type: array, items: { type: string } }
+        resourceGroups: { type: array, items: { type: string } }
+        services: { type: array, items: { type: string }, description: Scanner keys; empty scans everything. }
+        stages: { type: array, items: { type: string }, description: Stage names to enable, or '-name' to disable. }
+        stageParams: { type: array, items: { type: string }, description: 'Options as stage.key=value.' }
+        plugins: { type: array, items: { type: string } }
+        filtersFile: { type: string }
+        pluginOnly: { type: boolean }
+        mask: { type: boolean }
+        xlsx: { type: boolean }
+        json: { type: boolean }
+        csv: { type: boolean }
+    StageProgress:
+      type: object
+      required: [stage, position, total, status, startedAt]
+      properties:
+        stage: { type: string }
+        position: { type: integer }
+        total: { type: integer }
+        status: { type: string, enum: [running, executed, skipped, failed] }
+        startedAt: { type: string, format: date-time }
+        endedAt: { type: string, format: date-time }
+        durationMs: { type: integer, format: int64 }
+        error: { type: string }
+    ScanJob:
+      type: object
+      required: [id, kind, status, startedAt, stages]
+      properties:
+        id: { type: string }
+        sessionId: { type: string }
+        kind: { type: string }
+        status: { type: string, enum: [running, completed, partial, failed, cancelled] }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+        error: { type: string }
+        stages: { type: array, items: { $ref: '#/components/schemas/StageProgress' } }
+    JobEvent:
+      type: object
+      required: [seq, type, time, job]
+      properties:
+        seq: { type: integer }
+        type: { type: string, enum: [started, session, stage, finished] }
+        time: { type: string, format: date-time }
+        job: { $ref: '#/components/schemas/ScanJob' }
+    ScopeItem:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    ScopeList:
+      type: object
+      properties:
+        subscriptions: { type: array, items: { $ref: '#/components/schemas/ScopeItem' } }
+        managementGroups: { type: array, items: { $ref: '#/components/schemas/ScopeItem' } }
+        managementGroupsError: { type: string }

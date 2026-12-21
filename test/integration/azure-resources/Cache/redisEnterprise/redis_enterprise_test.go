@@ -24,8 +24,9 @@ import (
 //   - redis-016: customer-managed key encryption
 //
 // Rules NOT tested (redis-017, redis-018, redis-019 — database-level):
-//   Microsoft.Cache/redisEnterprise/databases is not indexed by Azure Resource Graph,
-//   so those rules are documented as automationAvailable: false with no KQL file.
+//
+//	Microsoft.Cache/redisEnterprise/databases is not indexed by Azure Resource Graph,
+//	so those rules are documented as automationAvailable: false with no KQL file.
 //
 // Negative assertion:
 //   - redis-010 must NOT fire because the Balanced_B0 SKU is not a deprecated Enterprise SKU.
@@ -111,6 +112,3 @@ func TestAzureManagedRedisViolations(t *testing.T) {
 		t.Logf("✓ redis-010 correctly absent: Balanced_B0 is not a deprecated Enterprise SKU")
 	})
 }
-
-
-

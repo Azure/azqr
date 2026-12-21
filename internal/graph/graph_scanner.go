@@ -15,6 +15,7 @@ import (
 	"math"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/Azure/azqr/internal/models"
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
@@ -32,10 +33,11 @@ import (
 //go:embed azqr/azure-resources/**/kql/*.kql
 //go:embed azqr/azure-resources/**/**/*.yaml
 //go:embed azqr/azure-resources/**/**/kql/*.kql
-var embededFiles embed.FS
+var embeddedFiles embed.FS
 
 type (
-	GraphScanner struct {
+	// Scanner runs APRL, orphan-resource and azqr Resource Graph recommendations.
+	Scanner struct {
 		scanType        []ScanType
 		serviceScanners []models.IAzureScanner
 		filters         *models.Filters
@@ -43,9 +45,11 @@ type (
 		externalQueries map[string]map[string]models.GraphRecommendation // External YAML plugin queries by resource type
 	}
 
+	// ScanType selects which embedded recommendation set a scan uses.
 	ScanType string
 )
 
+// Embedded recommendation sets and the batch size for concurrent queries.
 const (
 	AprlScanType   ScanType = "aprl/azure-resources"
 	OrphanScanType ScanType = "azure-orphan-resources"
@@ -61,7 +65,7 @@ var (
 // GetRecommendations returns all embedded Graph recommendations grouped by resource type.
 // Results are computed once and cached for the lifetime of the process — the embedded
 // filesystem is immutable so repeated FS walks and YAML parses are pure waste.
-func (a *GraphScanner) GetRecommendations() map[string]map[string]models.GraphRecommendation {
+func (a *Scanner) GetRecommendations() map[string]map[string]models.GraphRecommendation {
 	embeddedRecsOnce.Do(func() {
 		result := map[string]map[string]models.GraphRecommendation{}
 		for _, scanType := range a.scanType {
@@ -71,6 +75,8 @@ func (a *GraphScanner) GetRecommendations() map[string]map[string]models.GraphRe
 				source = "AOR"
 			case AzqrScanType:
 				source = "AZQR"
+			case AprlScanType:
+				source = "APRL"
 			default:
 				source = "APRL"
 			}
@@ -92,8 +98,8 @@ func (a *GraphScanner) GetRecommendations() map[string]map[string]models.GraphRe
 }
 
 // NewScanner creates a new Graph scanner.
-func NewScanner(serviceScanners []models.IAzureScanner, filters *models.Filters, subscriptions map[string]string) GraphScanner {
-	return GraphScanner{
+func NewScanner(serviceScanners []models.IAzureScanner, filters *models.Filters, subscriptions map[string]string) Scanner {
+	return Scanner{
 		scanType: []ScanType{
 			AprlScanType,
 			OrphanScanType,
@@ -107,7 +113,7 @@ func NewScanner(serviceScanners []models.IAzureScanner, filters *models.Filters,
 }
 
 // RegisterExternalQuery adds an external YAML plugin query to the scanner
-func (a *GraphScanner) RegisterExternalQuery(resourceType string, recommendation models.GraphRecommendation) {
+func (a *Scanner) RegisterExternalQuery(resourceType string, recommendation models.GraphRecommendation) {
 	resourceType = strings.ToLower(resourceType)
 	if a.externalQueries[resourceType] == nil {
 		a.externalQueries[resourceType] = make(map[string]models.GraphRecommendation)
@@ -115,66 +121,18 @@ func (a *GraphScanner) RegisterExternalQuery(resourceType string, recommendation
 	a.externalQueries[resourceType][recommendation.RecommendationID] = recommendation
 }
 
-func (a *GraphScanner) getRecommendations(path string) map[string]map[string]models.GraphRecommendation {
-	r := map[string]map[string]models.GraphRecommendation{}
-
-	fsys, err := fs.Sub(embededFiles, path)
+func (a *Scanner) getRecommendations(path string) map[string]map[string]models.GraphRecommendation {
+	fsys, err := fs.Sub(embeddedFiles, path)
 	if err != nil {
 		return nil
 	}
 
-	q := map[string]string{}
-	err = fs.WalkDir(fsys, ".", func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() && strings.HasSuffix(path, ".kql") {
-			content, err := fs.ReadFile(fsys, path)
-			if err != nil {
-				return err
-			}
-
-			fileName := strings.TrimSuffix(d.Name(), ".kql")
-			q[fileName] = string(content)
-		}
-		return nil
-	})
+	q, err := readKQLQueries(fsys)
 	if err != nil {
 		return nil
 	}
 
-	err = fs.WalkDir(fsys, ".", func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() && strings.HasSuffix(path, ".yaml") {
-			content, err := fs.ReadFile(fsys, path)
-			if err != nil {
-				return err
-			}
-
-			var recommendations []models.GraphRecommendation
-			err = yaml.Unmarshal(content, &recommendations)
-			if err != nil {
-				return err
-			}
-
-			for _, recommendation := range recommendations {
-				t := strings.ToLower(recommendation.ResourceType)
-				if _, ok := r[t]; !ok {
-					r[t] = map[string]models.GraphRecommendation{}
-				}
-
-				if i, ok := q[recommendation.RecommendationID]; ok {
-					recommendation.GraphQuery = i
-				}
-
-				r[t][recommendation.RecommendationID] = recommendation
-			}
-
-		}
-		return nil
-	})
+	r, err := readYAMLRecommendations(fsys, q)
 	if err != nil {
 		return nil
 	}
@@ -182,7 +140,63 @@ func (a *GraphScanner) getRecommendations(path string) map[string]map[string]mod
 	return r
 }
 
-func (a *GraphScanner) ListRecommendations() (map[string]map[string]*models.GraphRecommendation, []*models.GraphRecommendation) {
+// readKQLQueries reads all .kql files keyed by file name without extension.
+func readKQLQueries(fsys fs.FS) (map[string]string, error) {
+	q := map[string]string{}
+	err := fs.WalkDir(fsys, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".kql") {
+			return nil
+		}
+		content, err := fs.ReadFile(fsys, path)
+		if err != nil {
+			return err
+		}
+		q[strings.TrimSuffix(d.Name(), ".kql")] = string(content)
+		return nil
+	})
+	return q, err
+}
+
+// readYAMLRecommendations reads all .yaml recommendations grouped by lower-cased resource type.
+func readYAMLRecommendations(fsys fs.FS, q map[string]string) (map[string]map[string]models.GraphRecommendation, error) {
+	r := map[string]map[string]models.GraphRecommendation{}
+	err := fs.WalkDir(fsys, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".yaml") {
+			return nil
+		}
+		content, err := fs.ReadFile(fsys, path)
+		if err != nil {
+			return err
+		}
+
+		var recommendations []models.GraphRecommendation
+		if err := yaml.Unmarshal(content, &recommendations); err != nil {
+			return err
+		}
+
+		for _, recommendation := range recommendations {
+			t := strings.ToLower(recommendation.ResourceType)
+			if _, ok := r[t]; !ok {
+				r[t] = map[string]models.GraphRecommendation{}
+			}
+			if i, ok := q[recommendation.RecommendationID]; ok {
+				recommendation.GraphQuery = i
+			}
+			r[t][recommendation.RecommendationID] = recommendation
+		}
+		return nil
+	})
+	return r, err
+}
+
+// ListRecommendations returns the loaded recommendations indexed by resource type and as a flat list.
+func (a *Scanner) ListRecommendations() (map[string]map[string]*models.GraphRecommendation, []*models.GraphRecommendation) {
 	recommendations := map[string]map[string]*models.GraphRecommendation{}
 	rules := []*models.GraphRecommendation{}
 
@@ -207,7 +221,7 @@ func (a *GraphScanner) ListRecommendations() (map[string]map[string]*models.Grap
 }
 
 // Scan scans Azure resources using Graph queries
-func (a *GraphScanner) Scan(ctx context.Context, cred azcore.TokenCredential) []*models.GraphResult {
+func (a *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential) ([]*models.GraphResult, error) {
 	results := []*models.GraphResult{}
 	graph := NewGraphQuery(cred)
 
@@ -220,28 +234,23 @@ func (a *GraphScanner) Scan(ctx context.Context, cred azcore.TokenCredential) []
 
 	// Buffer the jobs and results channels to the number of rules to avoid deadlocks.
 	jobs := make(chan *models.GraphRecommendation, len(rules))
-	ch := make(chan []*models.GraphResult, len(rules))
+	ch := make(chan graphBatchResult, len(rules))
+	// failed stops workers from querying once any rule has failed with an unexpected error.
+	var failed atomic.Bool
 
 	var wg sync.WaitGroup
 
 	// Worker count matches graphLimiter burst capacity so no goroutine ever blocks
 	// waiting for a token while another worker is idle.
 	numWorkers := bucketCapacity
-	for w := 0; w < numWorkers; w++ {
-		go a.worker(ctx, graph, a.subscriptions, jobs, ch, &wg)
+	for range numWorkers {
+		go a.worker(ctx, graph, a.subscriptions, jobs, ch, &wg, &failed)
 	}
 
 	wg.Add(len(rules))
 
-	for i := 0; i < len(rules); i += batchSize {
-		j := i + batchSize
-		if j > len(rules) {
-			j = len(rules)
-		}
-
-		for _, r := range rules[i:j] {
-			jobs <- r
-		}
+	for _, r := range rules {
+		jobs <- r
 	}
 
 	// Wait for all workers to finish
@@ -249,9 +258,13 @@ func (a *GraphScanner) Scan(ctx context.Context, cred azcore.TokenCredential) []
 	wg.Wait()
 
 	// Receive results from workers
-	for i := 0; i < len(rules); i++ {
-		res := <-ch
-		for _, r := range res {
+	var firstErr error
+	for range rules {
+		batch := <-ch
+		if batch.err != nil && firstErr == nil {
+			firstErr = batch.err
+		}
+		for _, r := range batch.results {
 			if a.filters.Azqr.IsServiceExcluded(r.ResourceID) {
 				continue
 			}
@@ -259,12 +272,27 @@ func (a *GraphScanner) Scan(ctx context.Context, cred azcore.TokenCredential) []
 		}
 	}
 
-	return results
+	if firstErr != nil {
+		return nil, firstErr
+	}
+
+	return results, nil
 }
 
-func (a *GraphScanner) worker(ctx context.Context, graph *GraphQueryClient, subscriptions map[string]string, jobs <-chan *models.GraphRecommendation, results chan<- []*models.GraphResult, wg *sync.WaitGroup) {
+// graphBatchResult is the outcome of scanning one Graph recommendation.
+type graphBatchResult struct {
+	results []*models.GraphResult
+	err     error
+}
+
+func (a *Scanner) worker(ctx context.Context, graph *QueryClient, subscriptions map[string]string, jobs <-chan *models.GraphRecommendation, results chan<- graphBatchResult, wg *sync.WaitGroup, failed *atomic.Bool) {
 	// worker processes batches of Graph recommendations from the jobs channel
 	for r := range jobs {
+		if failed.Load() {
+			results <- graphBatchResult{}
+			wg.Done()
+			continue
+		}
 		models.LogGraphRecommendationScan(r.ResourceType, r.RecommendationID)
 		res, err := a.graphScan(ctx, graph, r, subscriptions)
 		if err != nil {
@@ -274,18 +302,21 @@ func (a *GraphScanner) worker(ctx context.Context, graph *GraphQueryClient, subs
 					Str("recommendationId", r.RecommendationID).
 					Str("resourceType", r.ResourceType).
 					Msg("Skipping recommendation due to unsupported resource graph logical table")
-				results <- []*models.GraphResult{}
+				results <- graphBatchResult{}
 				wg.Done()
 				continue
 			}
-			log.Fatal().Err(err).Msg("Failed to scan")
+			failed.Store(true)
+			results <- graphBatchResult{err: fmt.Errorf("failed to scan: %w", err)}
+			wg.Done()
+			continue
 		}
-		results <- res
+		results <- graphBatchResult{results: res}
 		wg.Done()
 	}
 }
 
-func (a *GraphScanner) graphScan(ctx context.Context, graphClient *GraphQueryClient, rule *models.GraphRecommendation, subscriptions map[string]string) ([]*models.GraphResult, error) {
+func (a *Scanner) graphScan(ctx context.Context, graphClient *QueryClient, rule *models.GraphRecommendation, subscriptions map[string]string) ([]*models.GraphResult, error) {
 	results := []*models.GraphResult{}
 	if rule.GraphQuery != "" {
 		log.Debug().Msg(rule.GraphQuery)
@@ -344,7 +375,7 @@ func (a *GraphScanner) graphScan(ctx context.Context, graphClient *GraphQueryCli
 					Param3:              rawMessageToString(r.Param3),
 					Param4:              rawMessageToString(r.Param4),
 					Param5:              rawMessageToString(r.Param5),
-					Learn:               rule.LearnMoreLink[0].Url,
+					Learn:               rule.LearnMoreLink[0].URL,
 					AutomationAvailable: rule.AutomationAvailable,
 					Source:              rule.Source,
 				})
@@ -372,7 +403,7 @@ func rawMessageToString(b json.RawMessage) string {
 	return string(b)
 }
 
-func (a *GraphScanner) getGraphRules(service string, rec map[string]map[string]models.GraphRecommendation) map[string]models.GraphRecommendation {
+func (a *Scanner) getGraphRules(service string, rec map[string]map[string]models.GraphRecommendation) map[string]models.GraphRecommendation {
 	r := map[string]models.GraphRecommendation{}
 
 	// Add embedded recommendations

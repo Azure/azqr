@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+// Package plugins defines the plugin model and registry for built-in and YAML plugins.
 package plugins
 
 import (
@@ -54,10 +55,10 @@ type Plugin struct {
 type YamlPluginQuery struct {
 	// Description of what this query checks
 	Description string `yaml:"description"`
-	// AprlGuid is a unique identifier for the recommendation
-	AprlGuid string `yaml:"aprlGuid"`
-	// RecommendationTypeId from Azure Advisor (optional)
-	RecommendationTypeId *string `yaml:"recommendationTypeId"`
+	// AprlGUID is a unique identifier for the recommendation
+	AprlGUID string `yaml:"aprlGuid"`
+	// RecommendationTypeID from Azure Advisor (optional)
+	RecommendationTypeID *string `yaml:"recommendationTypeId"`
 	// RecommendationControl category (e.g., HighAvailability, Security)
 	RecommendationControl string `yaml:"recommendationControl"`
 	// RecommendationImpact level (High, Medium, Low)
@@ -79,7 +80,7 @@ type YamlPluginQuery struct {
 	// LearnMoreLink for additional information
 	LearnMoreLink []struct {
 		Name string `yaml:"name"`
-		Url  string `yaml:"url"`
+		URL  string `yaml:"url"`
 	} `yaml:"learnMoreLink"`
 	// Query is the inline KQL query (optional if using external .kql file)
 	Query string `yaml:"query,omitempty"`
@@ -135,7 +136,7 @@ func (m PluginMetadata) HeaderRow() []string {
 
 // ColumnMetadata defines filtering behavior for a column in the viewer
 type ColumnMetadata struct {
-	Name       string     `json:"name"`        // Display name (e.g., "Latest Month Emissions")
+	Name string `json:"name"` // Display name (e.g., "Latest Month Emissions")
 }
 
 // ExternalPluginOutput represents the output from a plugin execution

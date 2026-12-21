@@ -113,7 +113,7 @@ func Build(
 func recommendationFromDefinition(definition *models.GraphRecommendation) Recommendation {
 	learnURL := ""
 	if len(definition.LearnMoreLink) > 0 {
-		learnURL = definition.LearnMoreLink[0].Url
+		learnURL = definition.LearnMoreLink[0].URL
 	}
 	return Recommendation{
 		ID:              definition.RecommendationID,

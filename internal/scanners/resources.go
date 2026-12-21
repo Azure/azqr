@@ -11,8 +11,10 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
+// ResourceDiscovery discovers resources using Azure Resource Graph.
 type ResourceDiscovery struct{}
 
+// GetAllResources returns the resources of the subscriptions that pass the filters and, second, the excluded resources.
 func (sc *ResourceDiscovery) GetAllResources(ctx context.Context, cred azcore.TokenCredential, subscriptions map[string]string, filters *models.Filters) ([]*models.Resource, []*models.Resource) {
 	models.LogResourceTypeScan("Resources")
 
@@ -117,5 +119,3 @@ func CountResourcesByTypeAndSubscription(resources []*models.Resource, subscript
 	})
 	return results
 }
-
-

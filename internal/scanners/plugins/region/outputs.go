@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+// Package region implements the region selector plugin.
 package region
 
 import (
@@ -33,7 +34,7 @@ func generateJSONOutputs(
 	costData *types.CostComparisonData,
 ) error {
 	// Create output directory if it doesn't exist
-	if err := os.MkdirAll(opts.OutputDir, 0755); err != nil {
+	if err := os.MkdirAll(opts.OutputDir, 0o750); err != nil {
 		return fmt.Errorf("failed to create output directory: %w", err)
 	}
 
@@ -84,7 +85,7 @@ func writeResourcesJSON(outputDir string, resources []*models.Resource) error {
 	}
 
 	filePath := filepath.Join(outputDir, "resources.json")
-	if err := os.WriteFile(filePath, data, 0644); err != nil {
+	if err := os.WriteFile(filePath, data, 0o600); err != nil {
 		return fmt.Errorf("failed to write file: %w", err)
 	}
 
@@ -97,7 +98,7 @@ func writeSummaryJSON(outputDir string, inventory *types.ResourceInventory) erro
 	summary := make(map[string]interface{})
 
 	// Add resource type summary
-	resourceTypeSummary := []map[string]interface{}{}
+	resourceTypeSummary := make([]map[string]interface{}, 0, len(inventory.ResourceTypes))
 	for resourceType, count := range inventory.ResourceTypes {
 		item := map[string]interface{}{
 			"ResourceType":  resourceType,
@@ -121,7 +122,7 @@ func writeSummaryJSON(outputDir string, inventory *types.ResourceInventory) erro
 	summary["ResourceTypes"] = resourceTypeSummary
 
 	// Add location summary
-	locationSummary := []map[string]interface{}{}
+	locationSummary := make([]map[string]interface{}, 0, len(inventory.LocationCounts))
 	for location, count := range inventory.LocationCounts {
 		locationSummary = append(locationSummary, map[string]interface{}{
 			"location":      location,
@@ -137,7 +138,7 @@ func writeSummaryJSON(outputDir string, inventory *types.ResourceInventory) erro
 	}
 
 	filePath := filepath.Join(outputDir, "summary.json")
-	if err := os.WriteFile(filePath, data, 0644); err != nil {
+	if err := os.WriteFile(filePath, data, 0o600); err != nil {
 		return fmt.Errorf("failed to write file: %w", err)
 	}
 
@@ -188,7 +189,7 @@ func writeAvailabilityMappingJSON(outputDir string, comparisons []types.RegionCo
 	}
 
 	filePath := filepath.Join(outputDir, "Availability_Mapping.json")
-	if err := os.WriteFile(filePath, data, 0644); err != nil {
+	if err := os.WriteFile(filePath, data, 0o600); err != nil {
 		return fmt.Errorf("failed to write file: %w", err)
 	}
 
@@ -220,7 +221,7 @@ func writeCostAnalysisJSONs(outputDir string, costData *types.CostComparisonData
 		if err != nil {
 			return fmt.Errorf("failed to marshal %s: %w", f.label, err)
 		}
-		if err := os.WriteFile(filepath.Join(outputDir, f.filename), data, 0644); err != nil {
+		if err := os.WriteFile(filepath.Join(outputDir, f.filename), data, 0o600); err != nil {
 			return fmt.Errorf("failed to write %s file: %w", f.label, err)
 		}
 	}

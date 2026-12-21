@@ -4,6 +4,7 @@
 package az
 
 import (
+	"fmt"
 	"os"
 	"strings"
 
@@ -16,17 +17,22 @@ import (
 // NewAzureCredential creates a new Azure credential using DefaultAzureCredential.
 // The credential chain behavior can be customized using the AZURE_TOKEN_CREDENTIALS environment variable.
 func NewAzureCredential() azcore.TokenCredential {
-	var cred azcore.TokenCredential
-	var err error
-
-	opts := azcore.ClientOptions{Cloud: GetCloudConfiguration()}
-
-	cred, err = azidentity.NewDefaultAzureCredential(&azidentity.DefaultAzureCredentialOptions{ClientOptions: opts})
-
+	cred, err := NewAzureCredentialE()
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to get Azure credentials")
 	}
 	return cred
+}
+
+// NewAzureCredentialE is NewAzureCredential returning an error instead of exiting the process.
+func NewAzureCredentialE() (azcore.TokenCredential, error) {
+	opts := azcore.ClientOptions{Cloud: GetCloudConfiguration()}
+
+	cred, err := azidentity.NewDefaultAzureCredential(&azidentity.DefaultAzureCredentialOptions{ClientOptions: opts})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get Azure credentials: %w", err)
+	}
+	return cred, nil
 }
 
 // GetCloudConfiguration returns the appropriate Azure cloud configuration
@@ -89,6 +95,7 @@ func GetCloudConfiguration() cloud.Configuration {
 	}
 }
 
+// GetResourceManagerEndpoint returns the Azure Resource Manager endpoint of the configured cloud without a trailing slash.
 func GetResourceManagerEndpoint() string {
 	cloudConfig := GetCloudConfiguration()
 	if service, ok := cloudConfig.Services[cloud.ResourceManager]; ok {

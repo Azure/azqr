@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+// Package zone implements the availability zone mapping plugin.
 package zone
 
 import (
@@ -17,16 +18,16 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
-// ZoneMappingScanner is an internal plugin that retrieves availability zone mappings
-type ZoneMappingScanner struct{}
+// Scanner is an internal plugin that retrieves availability zone mappings
+type Scanner struct{}
 
 // NewScanner creates a new zone mapping scanner
-func NewScanner() *ZoneMappingScanner {
-	return &ZoneMappingScanner{}
+func NewScanner() *Scanner {
+	return &Scanner{}
 }
 
 // GetMetadata returns plugin metadata
-func (s *ZoneMappingScanner) GetMetadata() plugins.PluginMetadata {
+func (s *Scanner) GetMetadata() plugins.PluginMetadata {
 	return plugins.PluginMetadata{
 		Name:        "zone-mapping",
 		Version:     "1.0.0",
@@ -45,15 +46,15 @@ func (s *ZoneMappingScanner) GetMetadata() plugins.PluginMetadata {
 }
 
 // Scan executes the plugin and returns table data
-func (s *ZoneMappingScanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscriptions map[string]string, params *models.ScanParams) ([]plugins.ExternalPluginOutput, error) {
+func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscriptions map[string]string, _ *models.ScanParams) ([]plugins.ExternalPluginOutput, error) {
 	log.Info().Msg("Scanning availability zone mappings across subscriptions")
 
 	// Build header row from ColumnMetadata (single source of truth).
 	table := [][]string{s.GetMetadata().HeaderRow()}
 
 	// Create a single HTTP client to share across all goroutines.
-	// az.HttpClient is safe for concurrent use.
-	httpClient := az.NewHttpClient(cred, az.DefaultHttpClientOptions(30*time.Second))
+	// az.HTTPClient is safe for concurrent use.
+	httpClient := az.NewHTTPClient(cred, az.DefaultHTTPClientOptions(30*time.Second))
 
 	// Use parallel processing for performance
 	var mu sync.Mutex
@@ -86,6 +87,7 @@ func (s *ZoneMappingScanner) Scan(ctx context.Context, cred azcore.TokenCredenti
 					Err(err).
 					Str("subscription", subscriptionName).
 					Msg("Failed to fetch zone mappings")
+				plugins.ReportPartial(ctx, "zone mappings for subscription %s unavailable: %v", subscriptionName, err)
 				return
 			}
 
@@ -132,9 +134,9 @@ func (s *ZoneMappingScanner) Scan(ctx context.Context, cred azcore.TokenCredenti
 	}}, nil
 }
 
-// fetchZoneMappings retrieves zone mappings for a single subscription using az.HttpClient.
+// fetchZoneMappings retrieves zone mappings for a single subscription using az.HTTPClient.
 // JSON parsing is delegated to parseZoneMappings (also used by tests).
-func (s *ZoneMappingScanner) fetchZoneMappings(ctx context.Context, httpClient *az.HttpClient, subscriptionID, subscriptionName string) ([]zoneMappingResult, error) {
+func (s *Scanner) fetchZoneMappings(ctx context.Context, httpClient *az.HTTPClient, subscriptionID, subscriptionName string) ([]zoneMappingResult, error) {
 	endpoint := fmt.Sprintf("https://management.azure.com/subscriptions/%s/locations?api-version=2022-12-01", subscriptionID)
 
 	body, err := httpClient.Do(ctx, endpoint)

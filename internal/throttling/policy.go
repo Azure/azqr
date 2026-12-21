@@ -26,8 +26,8 @@ var graphLimiter = rate.NewLimiter(rate.Limit(3), 10)
 // Cost Management queries share an aggregate limit in addition to per-scope limits.
 var costLimiter = rate.NewLimiter(rate.Every(5*time.Second), 1)
 
-// ThrottlingPolicy applies rate limiting across Azure API clients.
-type ThrottlingPolicy struct {
+// Policy applies rate limiting across Azure API clients.
+type Policy struct {
 	// CostLimiter optionally overrides the shared Cost Management limiter.
 	CostLimiter *rate.Limiter
 
@@ -36,7 +36,7 @@ type ThrottlingPolicy struct {
 	lastCostCleanup time.Time
 }
 
-var sharedThrottlingPolicy = &ThrottlingPolicy{}
+var sharedThrottlingPolicy = &Policy{}
 
 // NewThrottlingPolicy returns the shared throttling policy.
 func NewThrottlingPolicy() policy.Policy {
@@ -44,7 +44,7 @@ func NewThrottlingPolicy() policy.Policy {
 }
 
 // Do implements the policy.Policy interface
-func (p *ThrottlingPolicy) Do(req *policy.Request) (*http.Response, error) {
+func (p *Policy) Do(req *policy.Request) (*http.Response, error) {
 	if IsCostManagementQuery(req.Raw()) {
 		return p.throttleCostRequest(req)
 	}

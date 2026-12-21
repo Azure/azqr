@@ -3,6 +3,7 @@
 package helpers
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strings"
@@ -97,7 +98,7 @@ func (h *AZQRHelper) RunScan(args models.ScanArgs) *ScanResult {
 	}
 
 	pipe := builder.BuildDefault()
-	err := pipe.Execute(scanCtx)
+	err := pipe.Execute(context.Background(), scanCtx)
 
 	result := &ScanResult{
 		Success: err == nil,

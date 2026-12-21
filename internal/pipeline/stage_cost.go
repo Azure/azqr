@@ -4,6 +4,7 @@
 package pipeline
 
 import (
+	"context"
 	"sync"
 
 	"github.com/Azure/azqr/internal/models"
@@ -15,20 +16,23 @@ type CostStage struct {
 	*BaseStage
 }
 
+// NewCostStage creates the cost analysis stage.
 func NewCostStage() *CostStage {
 	return &CostStage{
 		BaseStage: NewBaseStage("Cost Analysis Scan", false),
 	}
 }
 
-func (s *CostStage) Skip(ctx *ScanContext) bool {
-	return !ctx.Params.Stages.IsStageEnabled(models.StageNameCost)
+// Skip reports whether the cost analysis stage is disabled for this scan.
+func (s *CostStage) Skip(sc *ScanContext) bool {
+	return !sc.Params.Stages.IsStageEnabled(models.StageNameCost)
 }
 
-func (s *CostStage) Execute(ctx *ScanContext) error {
-	subCount := len(ctx.Subscriptions)
+// Execute runs the cost analysis stage.
+func (s *CostStage) Execute(ctx context.Context, sc *ScanContext) error {
+	subCount := len(sc.Subscriptions)
 	if subCount == 0 {
-		ctx.ReportData.Cost = nil
+		sc.ReportData.Cost = nil
 		return nil
 	}
 
@@ -41,9 +45,15 @@ func (s *CostStage) Execute(ctx *ScanContext) error {
 	jobs := make(chan string, subCount)
 	results := make(chan []*models.CostResult, subCount)
 
+	// The first worker error stops further queries; workers still drain the job queue.
+	var (
+		errMu    sync.Mutex
+		firstErr error
+	)
+
 	// Start worker pool
 	var workerWg sync.WaitGroup
-	for i := 0; i < workerCount; i++ {
+	for range workerCount {
 		workerWg.Add(1)
 		go func() {
 			defer workerWg.Done()
@@ -51,13 +61,26 @@ func (s *CostStage) Execute(ctx *ScanContext) error {
 			// since CostScanner stores state in struct fields during Scan()
 			workerScanner := scanners.CostScanner{}
 			for subID := range jobs {
+				errMu.Lock()
+				failed := firstErr != nil
+				errMu.Unlock()
+				if failed {
+					continue
+				}
 				scannerConfig := &models.ScannerConfig{
-					Ctx:            ctx.Ctx,
-					Cred:           ctx.Cred,
-					ClientOptions:  ctx.ClientOptions,
+					Cred:           sc.Cred,
+					ClientOptions:  sc.ClientOptions,
 					SubscriptionID: subID,
 				}
-				result := workerScanner.Scan(scannerConfig)
+				result, err := workerScanner.Scan(ctx, scannerConfig)
+				if err != nil {
+					errMu.Lock()
+					if firstErr == nil {
+						firstErr = err
+					}
+					errMu.Unlock()
+					continue
+				}
 				if len(result) > 0 {
 					results <- result
 				}
@@ -66,7 +89,7 @@ func (s *CostStage) Execute(ctx *ScanContext) error {
 	}
 
 	// Send subscription jobs to workers
-	for subID := range ctx.Subscriptions {
+	for subID := range sc.Subscriptions {
 		jobs <- subID
 	}
 	close(jobs)
@@ -82,9 +105,12 @@ func (s *CostStage) Execute(ctx *ScanContext) error {
 	for result := range results {
 		allCosts = append(allCosts, result...)
 	}
+	if firstErr != nil {
+		return firstErr
+	}
 
 	// Aggregate all cost items into report data
-	ctx.ReportData.Cost = allCosts
+	sc.ReportData.Cost = allCosts
 
 	return nil
 }

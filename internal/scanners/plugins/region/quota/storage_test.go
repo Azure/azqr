@@ -39,10 +39,10 @@ func (r *rewriteTransport) Do(req *http.Request) (*http.Response, error) {
 	return r.client.Do(clone)
 }
 
-func newTestStorageClient(t *testing.T, handler http.HandlerFunc) *az.HttpClient {
+func newTestStorageClient(t *testing.T, handler http.HandlerFunc) *az.HTTPClient {
 	t.Helper()
 
-	return az.NewHttpClient(testCredential{}, &az.HttpClientOptions{
+	return az.NewHTTPClient(testCredential{}, &az.HTTPClientOptions{
 		Timeout:          5 * time.Second,
 		MaxRetries:       1,
 		OperationTimeout: 10 * time.Second,

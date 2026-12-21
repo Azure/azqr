@@ -4,10 +4,10 @@
 package plugins
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
-
-	"github.com/rs/zerolog/log"
 )
 
 // getPluginDirs returns the directories to search for YAML plugins
@@ -19,24 +19,21 @@ func getPluginDirs() []string {
 	}
 }
 
-// LoadAll discovers and loads all available plugins (internal and YAML)
+// LoadAll discovers and registers all YAML plugins. Failures are joined and returned,
+// but plugins that loaded successfully stay registered.
 func LoadAll() error {
 	registry := GetRegistry()
 
-	// Discover YAML plugins
 	yamlPlugins, err := discoverYamlPlugins(getPluginDirs())
 	if err != nil {
-		log.Warn().Err(err).Msg("Failed to discover YAML plugins")
-	} else {
-		for _, plugin := range yamlPlugins {
-			if err := registry.Register(plugin); err != nil {
-				log.Warn().
-					Err(err).
-					Str("plugin", plugin.Metadata.Name).
-					Msg("Failed to register YAML plugin")
-			}
-		}
+		return fmt.Errorf("failed to discover YAML plugins: %w", err)
 	}
 
-	return nil
+	var errs []error
+	for _, plugin := range yamlPlugins {
+		if err := registry.Register(plugin); err != nil {
+			errs = append(errs, fmt.Errorf("failed to register YAML plugin %s: %w", plugin.Metadata.Name, err))
+		}
+	}
+	return errors.Join(errs...)
 }

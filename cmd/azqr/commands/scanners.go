@@ -4,9 +4,6 @@
 package commands
 
 import (
-	"fmt"
-	"sort"
-
 	"github.com/Azure/azqr/internal/models"
 	"github.com/spf13/cobra"
 
@@ -15,15 +12,11 @@ import (
 )
 
 func init() {
-	abbreviations := make([]string, 0, len(models.ScannerList))
-	for abbr := range models.ScannerList {
-		abbreviations = append(abbreviations, abbr)
-	}
-	sort.Strings(abbreviations)
+	abbreviations := models.ScannerKeys()
 
 	// Dynamically create a command for each registered scanner
 	for _, abbr := range abbreviations {
-		scanners := models.ScannerList[abbr]
+		scanners, _ := models.ScannersFor(abbr)
 		if len(scanners) == 0 {
 			continue
 		}
@@ -34,11 +27,11 @@ func init() {
 		// Create command for this scanner
 		cmd := &cobra.Command{
 			Use:          abbr,
-			Short:        fmt.Sprintf("Scan %s", serviceName),
-			Long:         fmt.Sprintf("Scan %s", serviceName),
+			Short:        "Scan " + serviceName,
+			Long:         "Scan " + serviceName,
 			Args:         cobra.NoArgs,
 			SilenceUsage: true,
-			RunE: func(cmd *cobra.Command, args []string) error {
+			RunE: func(cmd *cobra.Command, _ []string) error {
 				// Capture the abbreviation in the closure
 				scannerAbbr := abbr
 				return scan(cmd, []string{scannerAbbr})

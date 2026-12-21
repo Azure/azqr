@@ -4,6 +4,7 @@
 package plugins
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -28,20 +29,23 @@ func LoadYamlPlugin(filePath string) (*Plugin, []models.GraphRecommendation, err
 
 	// Validate plugin configuration
 	if config.Name == "" {
-		return nil, nil, fmt.Errorf("plugin name is required")
+		return nil, nil, errors.New("plugin name is required")
 	}
 	if config.Version == "" {
 		config.Version = "1.0.0"
 	}
 	if len(config.Queries) == 0 {
-		return nil, nil, fmt.Errorf("plugin must have at least one query")
+		return nil, nil, errors.New("plugin must have at least one query")
 	}
 
 	baseDir := filepath.Dir(cleanPath)
 	for i := range config.Queries {
 		if config.Queries[i].QueryFile != "" {
-			queryPath := filepath.Clean(filepath.Join(baseDir, config.Queries[i].QueryFile))
-			queryData, err := os.ReadFile(queryPath) //nolint:gosec // queryFile is relative to plugin directory
+			if !filepath.IsLocal(config.Queries[i].QueryFile) {
+				return nil, nil, fmt.Errorf("query file %s must be a relative path inside the plugin directory", config.Queries[i].QueryFile)
+			}
+			queryPath := filepath.Join(baseDir, config.Queries[i].QueryFile)
+			queryData, err := os.ReadFile(queryPath) //nolint:gosec // queryFile is confined to the plugin directory by IsLocal
 			if err != nil {
 				return nil, nil, fmt.Errorf("failed to read query file %s: %w", config.Queries[i].QueryFile, err)
 			}
@@ -50,15 +54,15 @@ func LoadYamlPlugin(filePath string) (*Plugin, []models.GraphRecommendation, err
 
 		// Validate query has either inline query or query file
 		if config.Queries[i].Query == "" {
-			return nil, nil, fmt.Errorf("query %s must have either 'query' or 'queryFile' specified", config.Queries[i].AprlGuid)
+			return nil, nil, fmt.Errorf("query %s must have either 'query' or 'queryFile' specified", config.Queries[i].AprlGUID)
 		}
 
 		// Validate required fields
-		if config.Queries[i].AprlGuid == "" {
-			return nil, nil, fmt.Errorf("query missing required field 'aprlGuid'")
+		if config.Queries[i].AprlGUID == "" {
+			return nil, nil, errors.New("query missing required field 'aprlGuid'")
 		}
 		if config.Queries[i].Description == "" {
-			return nil, nil, fmt.Errorf("query %s missing required field 'description'", config.Queries[i].AprlGuid)
+			return nil, nil, fmt.Errorf("query %s missing required field 'description'", config.Queries[i].AprlGUID)
 		}
 	}
 
@@ -71,7 +75,7 @@ func LoadYamlPlugin(filePath string) (*Plugin, []models.GraphRecommendation, err
 		}
 
 		recommendation := models.GraphRecommendation{
-			RecommendationID:    query.AprlGuid,
+			RecommendationID:    query.AprlGUID,
 			ResourceType:        query.RecommendationResourceType,
 			Recommendation:      query.Description,
 			Category:            query.RecommendationControl,
@@ -127,7 +131,8 @@ func discoverYamlPlugins(dirs []string) ([]*Plugin, error) {
 		// Walk directory looking for .yaml or .yml files
 		err = filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
 			if err != nil {
-				return nil // Skip files we can't access
+				log.Warn().Err(err).Str("path", path).Msg("Skipping inaccessible plugin path")
+				return nil
 			}
 
 			if info.IsDir() {

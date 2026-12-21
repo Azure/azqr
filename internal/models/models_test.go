@@ -214,3 +214,24 @@ func TestSeverityRank(t *testing.T) {
 		t.Error("unknown severity should be rejected")
 	}
 }
+
+func TestScannerRegistry(t *testing.T) {
+	t.Cleanup(ReplaceScanners(map[string][]IAzureScanner{}))
+	RegisterScanners("b", []IAzureScanner{NewBaseScanner("B", "Microsoft.B/x")})
+	RegisterScanners("a", []IAzureScanner{NewBaseScanner("A", "Microsoft.A/x")})
+
+	if keys := ScannerKeys(); len(keys) != 2 || keys[0] != "a" || keys[1] != "b" {
+		t.Fatalf("ScannerKeys() = %v, want [a b]", keys)
+	}
+	list, ok := ScannersFor("a")
+	if !ok || len(list) != 1 {
+		t.Fatalf("ScannersFor(a) = %v, %v", list, ok)
+	}
+	list[0] = nil // mutating the copy must not affect the registry
+	if again, _ := ScannersFor("a"); again[0] == nil {
+		t.Fatal("ScannersFor must return a copy")
+	}
+	if _, ok := ScannersFor("missing"); ok {
+		t.Fatal("unexpected scanner for missing key")
+	}
+}

@@ -4,6 +4,7 @@
 package csv
 
 import (
+	"bytes"
 	"encoding/csv"
 	"os"
 	"path/filepath"
@@ -150,7 +151,7 @@ func TestWriteData(t *testing.T) {
 	extension := "data"
 
 	// Write the data
-	writeData(testData, fileName, extension)
+	_ = writeData(testData, fileName, extension)
 
 	// Verify file was created
 	expectedFile := filepath.Join(tmpDir, "test.data.csv")
@@ -190,7 +191,7 @@ func TestWriteDataEmptyTable(t *testing.T) {
 	extension := "empty"
 
 	// Write the data
-	writeData(testData, fileName, extension)
+	_ = writeData(testData, fileName, extension)
 
 	// Verify file was created
 	expectedFile := filepath.Join(tmpDir, "test_empty.empty.csv")
@@ -217,5 +218,53 @@ func TestWriteDataEmptyTable(t *testing.T) {
 
 	if len(records) != 0 {
 		t.Errorf("writeData() wrote %d records for empty data, want 0", len(records))
+	}
+}
+
+func TestSafeCell(t *testing.T) {
+	tests := []struct {
+		in, want string
+	}{
+		{"=1+2", "'=1+2"},
+		{"@SUM(A1)", "'@SUM(A1)"},
+		{"-5", "-5"},
+		{"+1.5", "+1.5"},
+		{"-cmd|' /C", "'-cmd|' /C"},
+		{"-Inf", "'-Inf"},
+		{"1e5", "1e5"},
+		{"\tx", "'\tx"},
+		{"\rx", "'\rx"},
+		{"plain", "plain"},
+		{"", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.in, func(t *testing.T) {
+			if got := safeCell(tt.in); got != tt.want {
+				t.Errorf("safeCell(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestWriteDataNeutralizesFormulas(t *testing.T) {
+	tmpDir := t.TempDir()
+	in := [][]string{{"Name", "Value"}, {"=HYPERLINK(\"x\")", "-5"}}
+	if err := writeData(in, filepath.Join(tmpDir, "f"), "x"); err != nil {
+		t.Fatalf("writeData() error = %v", err)
+	}
+	b, err := os.ReadFile(filepath.Join(tmpDir, "f.x.csv")) //nolint:gosec // test-generated path
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	records, err := csv.NewReader(bytes.NewReader(b)).ReadAll()
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	want := [][]string{{"Name", "Value"}, {"'=HYPERLINK(\"x\")", "-5"}}
+	if !reflect.DeepEqual(records, want) {
+		t.Errorf("got %v, want %v", records, want)
+	}
+	if in[1][0] != "=HYPERLINK(\"x\")" {
+		t.Errorf("input was mutated: %q", in[1][0])
 	}
 }

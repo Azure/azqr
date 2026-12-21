@@ -32,7 +32,7 @@ func TestCreateReport(t *testing.T) {
 			{RecommendationID: "rec-high", ResourceID: "/subscriptions/sub-1/resourceGroups/rg/providers/Microsoft.Test/widgets/a", Name: "a", Recommendation: "Fix it", Impact: "High"},
 			{RecommendationID: "rec-high", ResourceID: "/subscriptions/sub-1/resourceGroups/rg/providers/Microsoft.Test/widgets/b", Name: "b", Recommendation: "Fix it", Impact: "High"},
 			{RecommendationID: "rec-high", ResourceID: "/subscriptions/sub-1/resourceGroups/rg/providers/Microsoft.Test/widgets/a", Name: "a", Recommendation: "Fix it", Impact: "High"}, // duplicate — should be deduplicated
-			{RecommendationID: "rec-zero", ResourceID: "/subscriptions/sub-1/resourceGroups/rg/providers/Microsoft.Test/widgets/c", Name: "c"},                                            // not impacted — should be excluded
+			{RecommendationID: "rec-zero", ResourceID: "/subscriptions/sub-1/resourceGroups/rg/providers/Microsoft.Test/widgets/c", Name: "c"},                                           // not impacted — should be excluded
 		},
 	}
 	if err := CreateReport(data, "test"); err != nil {

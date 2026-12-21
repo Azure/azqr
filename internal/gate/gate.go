@@ -24,15 +24,15 @@ type Result struct {
 	Impacted        int
 }
 
-// Failure is returned when scan findings cross a configured gate.
-type Failure struct {
+// FailureError is returned when scan findings cross a configured gate.
+type FailureError struct {
 	Threshold       string
 	Recommendations int
 	Impacted        int
 }
 
 // Error implements error.
-func (e *Failure) Error() string {
+func (e *FailureError) Error() string {
 	return fmt.Sprintf(
 		"quality gate failed: %d recommendation(s) at or above %s impact with %d impacted resource(s)",
 		e.Recommendations,
@@ -80,13 +80,13 @@ func Evaluate(summary *findings.Summary, criterion Criterion) Result {
 	return result
 }
 
-// Check returns a Failure when findings cross the criterion.
+// Check returns a FailureError when findings cross the criterion.
 func Check(summary *findings.Summary, criterion Criterion) error {
 	result := Evaluate(summary, criterion)
 	if result.Recommendations == 0 {
 		return nil
 	}
-	return &Failure{
+	return &FailureError{
 		Threshold:       criterion.Threshold,
 		Recommendations: result.Recommendations,
 		Impacted:        result.Impacted,

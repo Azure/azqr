@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+// Package throttling provides rate limiters for Azure API calls.
 package throttling
 
 import (
@@ -29,7 +30,7 @@ type costScopeLimiter struct {
 	active   int
 }
 
-func (p *ThrottlingPolicy) acquireCostScope(req *http.Request) *costScopeLimiter {
+func (p *Policy) acquireCostScope(req *http.Request) *costScopeLimiter {
 	path := strings.TrimRight(req.URL.Path, "/")
 	key := strings.ToLower(req.URL.Host + path[:len(path)-len(costQuerySuffix)])
 	p.costMu.Lock()
@@ -55,7 +56,7 @@ func (p *ThrottlingPolicy) acquireCostScope(req *http.Request) *costScopeLimiter
 	return entry
 }
 
-func (p *ThrottlingPolicy) releaseCostScope(entry *costScopeLimiter) {
+func (p *Policy) releaseCostScope(entry *costScopeLimiter) {
 	p.costMu.Lock()
 	defer p.costMu.Unlock()
 	entry.active--
@@ -68,7 +69,7 @@ func IsCostManagementQuery(req *http.Request) bool {
 	return len(path) >= len(costQuerySuffix) && strings.EqualFold(path[len(path)-len(costQuerySuffix):], costQuerySuffix)
 }
 
-func (p *ThrottlingPolicy) throttleCostRequest(req *policy.Request) (*http.Response, error) {
+func (p *Policy) throttleCostRequest(req *policy.Request) (*http.Response, error) {
 	limiter := p.CostLimiter
 	if limiter == nil {
 		limiter = costLimiter

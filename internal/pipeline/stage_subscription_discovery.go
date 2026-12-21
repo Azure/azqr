@@ -4,6 +4,7 @@
 package pipeline
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"sort"
@@ -18,46 +19,56 @@ type SubscriptionDiscoveryStage struct {
 	*BaseStage
 }
 
+// NewSubscriptionDiscoveryStage creates the subscription discovery stage.
 func NewSubscriptionDiscoveryStage() *SubscriptionDiscoveryStage {
 	return &SubscriptionDiscoveryStage{
 		BaseStage: NewBaseStage("Subscription Discovery", true),
 	}
 }
 
-func (s *SubscriptionDiscoveryStage) Execute(ctx *ScanContext) error {
-	params := ctx.Params
+// Execute runs the subscription discovery stage.
+func (s *SubscriptionDiscoveryStage) Execute(ctx context.Context, sc *ScanContext) error {
+	params := sc.Params
 
 	if len(params.ManagementGroups) > 0 {
 		scanner := scanners.ManagementGroupDiscovery{}
-		ctx.Subscriptions = scanner.ListSubscriptions(
-			ctx.Ctx,
-			ctx.Cred,
+		subs, err := scanner.ListSubscriptions(
+			ctx,
+			sc.Cred,
 			params.ManagementGroups,
 			params.Filters,
-			ctx.ClientOptions,
+			sc.ClientOptions,
 		)
+		if err != nil {
+			return err
+		}
+		sc.Subscriptions = subs
 	} else {
 		scanner := scanners.SubcriptionDiscovery{}
-		ctx.Subscriptions = scanner.ListSubscriptions(
-			ctx.Ctx,
-			ctx.Cred,
+		subs, err := scanner.ListSubscriptions(
+			ctx,
+			sc.Cred,
 			params.Subscriptions,
 			params.Filters,
-			ctx.ClientOptions,
+			sc.ClientOptions,
 		)
+		if err != nil {
+			return err
+		}
+		sc.Subscriptions = subs
 	}
 
 	log.Info().
-		Int("subscriptions", len(ctx.Subscriptions)).
+		Int("subscriptions", len(sc.Subscriptions)).
 		Msg("Discovered subscriptions")
 
-	ids := make([]string, 0, len(ctx.Subscriptions))
-	for id := range ctx.Subscriptions {
+	ids := make([]string, 0, len(sc.Subscriptions))
+	for id := range sc.Subscriptions {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
 	sum := sha256.Sum256([]byte(strings.Join(ids, ",")))
-	ctx.ReportData.ScopeID = hex.EncodeToString(sum[:])
+	sc.ReportData.ScopeID = hex.EncodeToString(sum[:])
 
 	return nil
 }

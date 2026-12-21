@@ -88,7 +88,7 @@ func TestCreateJsonOutput(t *testing.T) {
 	}
 
 	// Test that it returns valid JSON
-	output := CreateJsonOutput(data)
+	output := CreateJSONOutput(data)
 
 	// Verify it's valid JSON
 	var result map[string]interface{}
@@ -127,12 +127,12 @@ func TestCreateJsonReport(t *testing.T) {
 	}
 
 	// Create the report
-	CreateJsonReport(data)
+	CreateJSONReport(data)
 
 	// Verify file was created
 	filename := filepath.Join(tmpDir, "test_report.json")
 	if _, err := os.Stat(filename); os.IsNotExist(err) {
-		t.Errorf("CreateJsonReport() did not create file: %s", filename)
+		t.Errorf("CreateJSONReport() did not create file: %s", filename)
 		return
 	}
 
@@ -220,7 +220,7 @@ func TestCreateJsonReportWithPlugins(t *testing.T) {
 	}
 
 	// Create the report
-	CreateJsonReport(data)
+	CreateJSONReport(data)
 
 	// Verify file was created
 	filename := filepath.Join(tmpDir, "test_report_plugins.json")
@@ -240,11 +240,12 @@ func TestCreateJsonReportWithPlugins(t *testing.T) {
 		t.Error("Expected 'externalPlugins' key not found in JSON output")
 	}
 	pluginSlice, ok := rawPlugins.([]interface{})
-	if !ok {
+	switch {
+	case !ok:
 		t.Errorf("externalPlugins should be an array, got %T", rawPlugins)
-	} else if len(pluginSlice) != 2 {
+	case len(pluginSlice) != 2:
 		t.Errorf("externalPlugins should contain 2 entries (one per sheet), got %d", len(pluginSlice))
-	} else {
+	default:
 		// Verify each entry uses the camelCased sheet name as the data key (not generic "data")
 		for i, entry := range pluginSlice {
 			entryMap, ok := entry.(map[string]interface{})
@@ -289,10 +290,82 @@ func TestCreateJsonReportWithPlugins(t *testing.T) {
 	}
 }
 
+func TestCreateJsonReportMatchesCreateJsonOutput(t *testing.T) {
+	// The streaming file-writing path (CreateJSONReport/streamConsolidatedReport) must produce
+	// exactly the same JSON document, with the same key order and "\t"-indented formatting, as
+	// the non-streaming buildConsolidatedReport + json.MarshalIndent path still used by
+	// CreateJsonOutput. This guards the byte-for-byte parity the streaming rewrite must preserve.
+	tmpDir := t.TempDir()
+
+	stages := models.NewStageConfigs()
+	_ = stages.EnableStage(models.StageNameGraph)
+	_ = stages.EnableStage(models.StageNameDefender)
+	_ = stages.EnableStage(models.StageNameDefenderRecommendations)
+	_ = stages.EnableStage(models.StageNamePolicy)
+	_ = stages.EnableStage(models.StageNameArc)
+	_ = stages.EnableStage(models.StageNameAdvisor)
+	_ = stages.EnableStage(models.StageNameCost)
+
+	data := &renderers.ReportData{
+		OutputFileName:          filepath.Join(tmpDir, "parity_report"),
+		Graph:                   []*models.GraphResult{},
+		Defender:                []*models.DefenderResult{},
+		DefenderRecommendations: []*models.DefenderRecommendation{},
+		Advisor:                 []*models.AdvisorResult{},
+		AzurePolicy:             []*models.AzurePolicyResult{},
+		ArcSQL:                  []*models.ArcSQLResult{},
+		Cost:                    []*models.CostResult{},
+		Resources:               []*models.Resource{},
+		ExludedResources:        []*models.Resource{},
+		ResourceTypeCount:       []*models.ResourceTypeCount{},
+		Stages:                  stages,
+		PluginResults: []*renderers.PluginResult{
+			{
+				PluginName:  "test-plugin",
+				Description: "Test Plugin",
+				SheetName:   "TestSheet",
+				Table: [][]string{
+					{"Header1", "Header2"},
+					{"Value1", "Value2"},
+				},
+			},
+		},
+	}
+
+	wantJSON := CreateJSONOutput(data)
+
+	CreateJSONReport(data)
+	filename := filepath.Join(tmpDir, "parity_report.json")
+	gotBytes, err := os.ReadFile(filename) //nolint:gosec // filename is a test-generated path
+	if err != nil {
+		t.Fatalf("Failed to read created file: %v", err)
+	}
+
+	if string(gotBytes) != wantJSON {
+		t.Errorf("CreateJSONReport() output does not match CreateJsonOutput() output.\nGot:\n%s\nWant:\n%s", gotBytes, wantJSON)
+	}
+}
+
 func mapKeys(m map[string]interface{}) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
 	}
 	return keys
+}
+
+func TestBuildExternalPluginsSectionMarksPartial(t *testing.T) {
+	data := &renderers.ReportData{PluginResults: []*renderers.PluginResult{
+		{PluginName: "p", SheetName: "S", Partial: true, PartialReasons: []string{"boom"}},
+		{PluginName: "q", SheetName: "T", Table: [][]string{{"H"}, {"v"}}},
+	}}
+
+	section := buildExternalPluginsSection(data)
+	partial := section[0].(map[string]interface{})
+	if partial["partial"] != true {
+		t.Errorf("expected partial=true, got %v", partial["partial"])
+	}
+	if _, ok := section[1].(map[string]interface{})["partial"]; ok {
+		t.Error("complete plugin must not carry a partial flag")
+	}
 }

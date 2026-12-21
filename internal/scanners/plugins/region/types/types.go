@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+// Package types defines the shared types of the region selector plugin.
 package types
 
 import (
@@ -28,6 +29,7 @@ func DefaultScoringWeights() scoringWeights {
 // SKUAvailabilityState is the availability state for an individual SKU check.
 type SKUAvailabilityState int
 
+// SKU availability states.
 const (
 	SKUAvailable      SKUAvailabilityState = iota // SKU confirmed available in target region
 	SKURestricted                                 // SKU regionally blocked for this subscription (NotAvailableForSubscription — quota-liftable)

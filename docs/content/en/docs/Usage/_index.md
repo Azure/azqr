@@ -410,15 +410,6 @@ azqr scan --output-name "azqr_action_plan_$timestamp"
 
 > By default, the output file name is `azqr_action_plan_YYYY_MM_DD_THHMMSS`.
 
-### Output to STDOUT
-
-You can output JSON results directly to stdout:
-
-```bash
-# Output JSON to stdout
-azqr scan --json --stdout
-```
-
 ### Masking Subscription IDs
 
 By default, Azure Quick Review masks subscription IDs in reports for security. You can control this behavior:
@@ -432,32 +423,11 @@ azqr scan --mask=true
 ```
 ## MCP Server (Model Context Protocol)
 
-Azure Quick Review includes a Model Context Protocol (MCP) server that enables AI assistants and tools to interact with azqr functionality. The MCP server can run in two modes:
-
-### stdio Mode (Default)
-
-The stdio mode is designed for integration with tools like VS Code and AI assistants that communicate via standard input/output:
+`azqr mcp` exposes azqr to AI assistants over stdio (default) or Streamable HTTP. Agents start scans, wait for them and query the stored findings from the session store. See the [MCP server](../mcp-server/) page for the tools, security options and migration notes.
 
 ```bash
-# Start MCP server in stdio mode
-azqr mcp
-```
-
-This mode is typically used when azqr is configured as an MCP server in your IDE or AI assistant configuration.
-
-### HTTP/SSE Mode
-
-The HTTP/SSE (Server-Sent Events) mode allows the MCP server to be accessed over HTTP, enabling remote access and web-based integrations:
-
-```bash
-# Start MCP server in HTTP mode on default port (:8080)
-azqr mcp --mode http
-
-# Start MCP server on a custom port
-azqr mcp --mode http --addr :3000
-
-# Start with specific host and port
-azqr mcp --mode http --addr localhost:9090
+azqr mcp                  # stdio
+azqr mcp --mode http      # http://127.0.0.1:8080/mcp with a bearer token
 ```
 
 ## Debugging and Troubleshooting

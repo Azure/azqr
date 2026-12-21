@@ -21,8 +21,8 @@ func TestRegistryRegister(t *testing.T) {
 		plugins: make(map[string]*Plugin),
 	}
 
-	// Initialize models.ScannerList
-	models.ScannerList = make(map[string][]models.IAzureScanner)
+	// Start with an empty scanner registry.
+	t.Cleanup(models.ReplaceScanners(make(map[string][]models.IAzureScanner)))
 
 	plugin := &Plugin{
 		Metadata: PluginMetadata{

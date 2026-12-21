@@ -6,7 +6,6 @@ package scanners
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 
 	"github.com/Azure/azqr/internal/graph"
 	"github.com/Azure/azqr/internal/models"
@@ -17,6 +16,7 @@ import (
 // DefenderScanner - Defender scanner
 type DefenderScanner struct{}
 
+// Scan returns the Defender for Cloud plan status of the subscriptions.
 func (s *DefenderScanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscriptions map[string]string, filters *models.Filters) []*models.DefenderResult {
 	models.LogResourceTypeScan("Defender Status")
 
@@ -65,6 +65,7 @@ func buildDefenderResults(data []json.RawMessage, filters *models.Filters) []*mo
 	return resources
 }
 
+// GetRecommendations returns the Defender for Cloud recommendations of the subscriptions.
 func (s *DefenderScanner) GetRecommendations(ctx context.Context, cred azcore.TokenCredential, subscriptions map[string]string, filters *models.Filters) []*models.DefenderRecommendation {
 	models.LogResourceTypeScan("Defender Recommendations")
 
@@ -147,7 +148,7 @@ func buildDefenderRecommendations(data []json.RawMessage, subscriptions map[stri
 		}
 
 		rec := &models.DefenderRecommendation{
-			SubscriptionId:         r.SubscriptionID,
+			SubscriptionID:         r.SubscriptionID,
 			SubscriptionName:       subscriptionName,
 			ResourceGroupName:      r.ResourceGroupName,
 			ResourceType:           r.ResourceType,
@@ -157,13 +158,13 @@ func buildDefenderRecommendations(data []json.RawMessage, subscriptions map[stri
 			RecommendationName:     r.RecommendationName,
 			ActionDescription:      r.ActionDescription,
 			RemediationDescription: r.RemediationDescription,
-			AzPortalLink:           fmt.Sprintf("https://%s", r.AzPortalLink),
-			ResourceId:             r.ResourceID,
+			AzPortalLink:           "https://" + r.AzPortalLink,
+			ResourceID:             r.ResourceID,
 		}
 
 		// Create unique composite key - avoids string concatenation
 		key := defenderKey{
-			resourceID:         rec.ResourceId,
+			resourceID:         rec.ResourceID,
 			category:           rec.Category,
 			recommendationName: rec.RecommendationName,
 		}

@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+// Command azqr is the Azure Quick Review command-line tool.
 package main
 
 import (

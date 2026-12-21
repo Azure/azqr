@@ -30,7 +30,7 @@ var networkSkipList = map[string]bool{
 // callers can determine whether the target region has room to absorb migrated network
 // resources. The caller should treat a nil return as "no data available",
 // including when Azure returns SubscriptionHasNoUsages.
-func FetchNetworkQuota(ctx context.Context, httpClient *az.HttpClient, subscriptionID, region string) ([]UsageEntry, error) {
+func FetchNetworkQuota(ctx context.Context, httpClient *az.HTTPClient, subscriptionID, region string) ([]UsageEntry, error) {
 	log.Debug().Msgf("Querying network quota for subscription %s in %s", subscriptionID, region)
 
 	entries, err := fetchUsages(ctx, httpClient, subscriptionID, region, "Microsoft.Network", "2022-07-01", func(item usageItem) bool {

@@ -4,7 +4,7 @@
 package plugins
 
 import (
-	"fmt"
+	"errors"
 	"sort"
 	"sync"
 
@@ -30,10 +30,10 @@ func GetRegistry() *Registry {
 // Register registers a plugin with the registry
 func (r *Registry) Register(plugin *Plugin) error {
 	if plugin == nil {
-		return fmt.Errorf("cannot register nil plugin")
+		return errors.New("cannot register nil plugin")
 	}
 	if plugin.Metadata.Name == "" {
-		return fmt.Errorf("plugin name cannot be empty")
+		return errors.New("plugin name cannot be empty")
 	}
 
 	r.mu.Lock()

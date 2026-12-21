@@ -29,13 +29,17 @@ profiles/
 
 ## Hugo & Node
 public/
+!/web/public/
 resources/
 node_modules/
 package-lock.json
+!/web/package-lock.json
 .hugo_build.lock
 
 dist/
-
+!/internal/webui/dist/
+/internal/webui/dist/*
+!/internal/webui/dist/.gitkeep
 # azqr build and runtime artifacts
 .azqr
 main

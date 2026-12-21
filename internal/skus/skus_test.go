@@ -28,3 +28,9 @@ func TestLookup_EmptyString(t *testing.T) {
 		t.Error("Lookup(\"\") should return false")
 	}
 }
+
+func TestEmbeddedSKUsLoad(t *testing.T) {
+	if len(ListAll()) == 0 {
+		t.Error("embedded known_skus.yaml failed to parse or is empty")
+	}
+}

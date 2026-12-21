@@ -638,7 +638,7 @@ func TestLoadAROClusters(t *testing.T) {
 			ctx := context.Background()
 			subscriptions := map[string]string{"sub1": "Subscription 1"}
 			calls := 0
-			query := func(gotCtx context.Context, kql string, gotSubs map[string]string, opts ...graph.QueryOptions) (*graph.GraphResult, error) {
+			query := func(gotCtx context.Context, kql string, gotSubs map[string]string, opts ...graph.QueryOptions) (*graph.Result, error) {
 				calls++
 				if gotCtx != ctx || kql != discoverAssessAROQuery || !reflect.DeepEqual(gotSubs, subscriptions) || len(opts) != 0 {
 					t.Fatal("ARO query did not preserve context, embedded query, subscriptions, and default options")
@@ -646,7 +646,7 @@ func TestLoadAROClusters(t *testing.T) {
 				if tt.nilResult || tt.queryErr != nil {
 					return nil, tt.queryErr
 				}
-				return &graph.GraphResult{Data: data}, nil
+				return &graph.Result{Data: data}, nil
 			}
 			got := loadAROClusters(ctx, query, subscriptions)
 			if calls != 1 {
@@ -707,14 +707,14 @@ func TestLoadAndMergeBackupPolicySubtypes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			query := func(_ context.Context, kql string, _ map[string]string, _ ...graph.QueryOptions) (*graph.GraphResult, error) {
+			query := func(_ context.Context, kql string, _ map[string]string, _ ...graph.QueryOptions) (*graph.Result, error) {
 				if kql != discoverAssessBackupQuery {
 					t.Fatal("unexpected query")
 				}
 				if tt.queryErr != nil {
 					return nil, tt.queryErr
 				}
-				return &graph.GraphResult{Data: tt.data}, nil
+				return &graph.Result{Data: tt.data}, nil
 			}
 			subtypes, loaded := loadBackupPolicySubtypes(context.Background(), query, map[string]string{"s": "S"})
 			if loaded != tt.wantLoaded {
@@ -1596,5 +1596,14 @@ func TestClassifyPlatformReadinessOutcome(t *testing.T) {
 				t.Errorf("got %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestEmbeddedDatasetsLoad(t *testing.T) {
+	if len(lifecycleEntries) == 0 {
+		t.Error("embedded lifecycle-pricing.yaml failed to parse or is empty")
+	}
+	if len(applianceVendorEntries) == 0 {
+		t.Error("embedded appliance-vendors.yaml failed to parse or is empty")
 	}
 }

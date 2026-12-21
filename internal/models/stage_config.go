@@ -1,6 +1,7 @@
 package models
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -111,12 +112,22 @@ func (sc *StageConfigs) GetEnabledStages() []string {
 // Returns an error if the graph stage is disabled
 func (sc *StageConfigs) ValidateGraphStageEnabled() error {
 	if !sc.IsStageEnabled(StageNameGraph) {
-		return fmt.Errorf("graph stage is mandatory for regular scans and cannot be disabled")
+		return errors.New("graph stage is mandatory for regular scans and cannot be disabled")
 	}
 	return nil
 }
 
+// ConfigureStages applies stage names and exits the process on an invalid name; use
+// ApplyStages where a failure must be reported to a caller.
 func (sc *StageConfigs) ConfigureStages(stageNames []string) {
+	if err := sc.ApplyStages(stageNames); err != nil {
+		log.Fatal().Err(err).Msg("Invalid stage name")
+	}
+}
+
+// ApplyStages enables stages by name and disables those prefixed with '-'. Values may be
+// comma-separated. It returns an error for an unknown stage name.
+func (sc *StageConfigs) ApplyStages(stageNames []string) error {
 	// If stages are explicitly specified, determine the model to use
 	if len(stageNames) > 0 {
 		// Parse and enable/disable each specified stage
@@ -134,17 +145,18 @@ func (sc *StageConfigs) ConfigureStages(stageNames []string) {
 					// Remove the '-' prefix and disable the stage
 					stageName := strings.TrimPrefix(s, "-")
 					if err := sc.DisableStage(stageName); err != nil {
-						log.Fatal().Err(err).Msgf("Invalid stage name: %s", stageName)
+						return err
 					}
 				} else {
 					// Enable the stage
 					if err := sc.EnableStage(s); err != nil {
-						log.Fatal().Err(err).Msgf("Invalid stage name: %s", s)
+						return err
 					}
 				}
 			}
 		}
 	}
+	return nil
 }
 
 // isValidStageName checks if a stage name is valid

@@ -4,6 +4,8 @@
 package pipeline
 
 import (
+	"context"
+
 	"github.com/Azure/azqr/internal/profiling"
 	"github.com/rs/zerolog/log"
 )
@@ -22,9 +24,10 @@ func NewProfilingStage() *ProfilingStage {
 	}
 }
 
-func (s *ProfilingStage) Execute(ctx *ScanContext) error {
+// Execute runs the profiling setup stage.
+func (s *ProfilingStage) Execute(ctx context.Context, sc *ScanContext) error {
 	// Check if profiling parameters are set
-	if ctx.Params.CPUProfile != "" || ctx.Params.MemProfile != "" || ctx.Params.TraceProfile != "" {
+	if sc.Params.CPUProfile != "" || sc.Params.MemProfile != "" || sc.Params.TraceProfile != "" {
 		if !profiling.IsProfilingAvailable() {
 			log.Warn().Msg("Profiling requested but not available. Build with 'debug' tag to enable profiling.")
 			return nil
@@ -33,20 +36,20 @@ func (s *ProfilingStage) Execute(ctx *ScanContext) error {
 		log.Info().Msg("Profiling enabled")
 
 		// Start CPU profiling
-		if err := s.profiler.StartCPUProfile(ctx.Params.CPUProfile); err != nil {
+		if err := s.profiler.StartCPUProfile(sc.Params.CPUProfile); err != nil {
 			log.Error().Err(err).Msg("Failed to start CPU profiling")
 		}
 
 		// Set memory profile destination
-		s.profiler.SetMemoryProfile(ctx.Params.MemProfile)
+		s.profiler.SetMemoryProfile(sc.Params.MemProfile)
 
 		// Start execution trace
-		if err := s.profiler.StartTrace(ctx.Params.TraceProfile); err != nil {
+		if err := s.profiler.StartTrace(sc.Params.TraceProfile); err != nil {
 			log.Error().Err(err).Msg("Failed to start execution trace")
 		}
 
 		// Store profiler in context for cleanup
-		ctx.Profiler = s.profiler
+		sc.Profiler = s.profiler
 	}
 
 	return nil
@@ -64,10 +67,11 @@ func NewProfilingCleanupStage() *ProfilingCleanupStage {
 	}
 }
 
-func (s *ProfilingCleanupStage) Execute(ctx *ScanContext) error {
-	if ctx.Profiler != nil {
+// Execute runs the profiling cleanup stage.
+func (s *ProfilingCleanupStage) Execute(ctx context.Context, sc *ScanContext) error {
+	if sc.Profiler != nil {
 		log.Debug().Msg("Cleaning up profiling resources")
-		ctx.Profiler.Cleanup()
+		sc.Profiler.Cleanup()
 	}
 	return nil
 }

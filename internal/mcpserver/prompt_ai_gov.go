@@ -10,11 +10,11 @@ import (
 )
 
 func handleAIGovPrompt() func(context.Context, mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-	return func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+	return func(_ context.Context, _ mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
 		prompt := `Check AI/Cognitive Services throttling for Azure resources.
 
 Please:
-1. Use the scan-ai-gov tool to detect 429 throttling errors
+1. Run the ai-gov plugin with azqr_run_plugin to detect 429 throttling errors, wait for it with azqr_get_scan (waitSeconds), then read the session with azqr_get_session
 2. Calculate throttling rate for each Deployment/Model/Environment combination:
    - Throttling Rate (%) = (429 status count / total requests) × 100
    - HIGHLIGHT combinations where throttling rate > 1% as CRITICAL

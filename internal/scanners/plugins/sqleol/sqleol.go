@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+// Package sqleol implements the SQL end-of-life plugin.
 package sqleol
 
 import (

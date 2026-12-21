@@ -4,10 +4,11 @@
 package models
 
 import (
-	"context"
 	"errors"
+	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
@@ -19,7 +20,6 @@ type (
 
 	// ScannerConfig - Struct for Scanner Config
 	ScannerConfig struct {
-		Ctx              context.Context
 		Cred             azcore.TokenCredential
 		ClientOptions    *arm.ClientOptions
 		SubscriptionID   string
@@ -37,6 +37,7 @@ type (
 		ResourceTypes() []string
 	}
 
+	// Resource is an Azure resource discovered during a scan.
 	Resource struct {
 		ID             string
 		SubscriptionID string
@@ -53,12 +54,14 @@ type (
 		SLA            string
 	}
 
+	// ResourceTypeCount is the number of resources of a type in a subscription.
 	ResourceTypeCount struct {
 		Subscription string  `json:"Subscription"`
 		ResourceType string  `json:"Resource Type"`
 		Count        float64 `json:"Number of Resources"`
 	}
 
+	// GraphRecommendation is a recommendation backed by an Azure Resource Graph query.
 	GraphRecommendation struct {
 		RecommendationID    string   `yaml:"aprlGuid"`
 		Recommendation      string   `yaml:"description"`
@@ -74,11 +77,12 @@ type (
 		GraphQuery          string   `yaml:"graphQuery,omitempty"`
 		LearnMoreLink       []struct {
 			Name string `yaml:"name"`
-			Url  string `yaml:"url"`
+			URL  string `yaml:"url"`
 		} `yaml:"learnMoreLink,flow"`
 		Source string
 	}
 
+	// GraphResult is the outcome of evaluating a GraphRecommendation against a resource.
 	GraphResult struct {
 		RecommendationID    string
 		ResourceType        string
@@ -103,8 +107,9 @@ type (
 		Source              string
 	}
 
+	// DefenderRecommendation is a Microsoft Defender for Cloud recommendation for a resource.
 	DefenderRecommendation struct {
-		SubscriptionId         string
+		SubscriptionID         string
 		SubscriptionName       string
 		ResourceGroupName      string
 		ResourceType           string
@@ -115,7 +120,7 @@ type (
 		ActionDescription      string
 		RemediationDescription string
 		AzPortalLink           string
-		ResourceId             string
+		ResourceID             string
 	}
 
 	// DefenderResult - Defender result
@@ -158,13 +163,18 @@ type (
 		DefenderStatus   string
 	}
 
+	// RecommendationEngine is a placeholder type for recommendation engine behavior.
 	RecommendationEngine struct{}
 
-	RecommendationImpact   string
+	// RecommendationImpact is the impact level of a recommendation.
+	RecommendationImpact string
+	// RecommendationCategory is the category of a recommendation.
 	RecommendationCategory string
-	RecommendationType     string
+	// RecommendationType is the type of a recommendation.
+	RecommendationType string
 )
 
+// Recommendation impact levels and categories.
 const (
 	ImpactHigh   RecommendationImpact = "High"
 	ImpactMedium RecommendationImpact = "Medium"
@@ -197,26 +207,39 @@ func SeverityRank(impact string) (int, bool) {
 	}
 }
 
+// MaskSubscriptionID shortens a subscription ID for logging, keeping only its last segment.
+func MaskSubscriptionID(id string) string {
+	const prefix = 29
+	if len(id) <= prefix {
+		return id
+	}
+	return id[prefix:]
+}
+
+// LogSubscriptionScan logs the start of a scan of a subscription for the given source, masking the subscription ID.
 func LogSubscriptionScan(subscriptionID string, source string) {
 	log.Info().
-		Str("subscriptionID", subscriptionID[29:]).
+		Str("subscriptionID", MaskSubscriptionID(subscriptionID)).
 		Str("for", source).
 		Msg("Scanning")
 }
 
+// LogResourceTypeScan logs the start of a scan for the given source.
 func LogResourceTypeScan(source string) {
 	log.Info().
 		Str("for", source).
 		Msg("Scanning")
 }
 
-func LogGraphRecommendationScan(resourceType, recommendationId string) {
+// LogGraphRecommendationScan logs the start of the scan of a recommendation for a resource type.
+func LogGraphRecommendationScan(resourceType, recommendationID string) {
 	log.Info().
-		Str("recommendationId", recommendationId).
+		Str("recommendationId", recommendationID).
 		Str("resourceType", resourceType).
 		Msg("Scanning")
 }
 
+// ShouldSkipError reports whether err is an Azure error that should be skipped instead of failing the scan.
 func ShouldSkipError(err error) bool {
 	var respErr *azcore.ResponseError
 	if errors.As(err, &respErr) {
@@ -233,7 +256,7 @@ func ShouldSkipError(err error) bool {
 // Returns -1 if fewer than n slashes exist.
 func nthSlash(s string, n int) int {
 	count := 0
-	for i := 0; i < len(s); i++ {
+	for i := range len(s) {
 		if s[i] == '/' {
 			count++
 			if count == n {
@@ -309,19 +332,61 @@ func GetResourceNameFromResourceID(resourceID string) string {
 	return resourceID[s8+1 : s9]
 }
 
-// ScannerList is a map of service abbreviation to scanner
-var ScannerList = map[string][]IAzureScanner{}
+var (
+	scannersMu  sync.RWMutex
+	scannerList = map[string][]IAzureScanner{}
+)
 
-// GetScanners returns a list of all scanners in ScannerList
-func GetScanners() ([]string, []IAzureScanner) {
-	var scanners []IAzureScanner
-	keys := make([]string, 0, len(ScannerList))
-	for key := range ScannerList {
+// RegisterScanners sets the scanners for a service abbreviation. It is intended to be called
+// from init functions.
+func RegisterScanners(key string, list []IAzureScanner) {
+	scannersMu.Lock()
+	defer scannersMu.Unlock()
+	scannerList[key] = list
+}
+
+// ReplaceScanners swaps the whole scanner registry and returns a function restoring the
+// previous one. It exists for tests.
+func ReplaceScanners(m map[string][]IAzureScanner) (restore func()) {
+	scannersMu.Lock()
+	defer scannersMu.Unlock()
+	prev := scannerList
+	scannerList = m
+	return func() {
+		scannersMu.Lock()
+		defer scannersMu.Unlock()
+		scannerList = prev
+	}
+}
+
+// ScannersFor returns a copy of the scanners registered for a service abbreviation and
+// whether the abbreviation exists.
+func ScannersFor(key string) ([]IAzureScanner, bool) {
+	scannersMu.RLock()
+	defer scannersMu.RUnlock()
+	list, ok := scannerList[key]
+	return slices.Clone(list), ok
+}
+
+// ScannerKeys returns the registered service abbreviations in sorted order.
+func ScannerKeys() []string {
+	scannersMu.RLock()
+	defer scannersMu.RUnlock()
+	keys := make([]string, 0, len(scannerList))
+	for key := range scannerList {
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
+	return keys
+}
+
+// GetScanners returns the sorted service abbreviations and all registered scanners in that order.
+func GetScanners() ([]string, []IAzureScanner) {
+	keys := ScannerKeys()
+	var scanners []IAzureScanner
 	for _, key := range keys {
-		scanners = append(scanners, ScannerList[key]...)
+		list, _ := ScannersFor(key)
+		scanners = append(scanners, list...)
 	}
 	return keys, scanners
 }

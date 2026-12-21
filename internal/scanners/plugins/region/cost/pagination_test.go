@@ -75,11 +75,11 @@ func TestQueryMeterCostsPages(t *testing.T) {
 						Body: io.NopCloser(strings.NewReader(body)), Request: req,
 					}, nil
 				})
-				limiter := &throttling.ThrottlingPolicy{CostLimiter: rate.NewLimiter(rate.Every(5*time.Second), 1)}
-				httpOpts := az.DefaultHttpClientOptions(90 * time.Second)
+				limiter := &throttling.Policy{CostLimiter: rate.NewLimiter(rate.Every(5*time.Second), 1)}
+				httpOpts := az.DefaultHTTPClientOptions(90 * time.Second)
 				httpOpts.ThrottlingPolicy = limiter
 				httpOpts.Transport = transport
-				meters, err := queryMeterCosts(context.Background(), az.NewHttpClient(paginationCredential{}, httpOpts), "test", 1)
+				meters, err := queryMeterCosts(context.Background(), az.NewHTTPClient(paginationCredential{}, httpOpts), "test", 1)
 				if calls != len(tt.responses) {
 					t.Fatalf("got %d calls, want %d", calls, len(tt.responses))
 				}
@@ -106,7 +106,7 @@ func TestQueryMeterCostsPages(t *testing.T) {
 
 func TestQueryMeterCostsPagination(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		limiter := &throttling.ThrottlingPolicy{CostLimiter: rate.NewLimiter(rate.Every(5*time.Second), 1)}
+		limiter := &throttling.Policy{CostLimiter: rate.NewLimiter(rate.Every(5*time.Second), 1)}
 		for _, exhausted := range []bool{false, true} {
 			time.Sleep(15 * time.Minute)
 			var initialBody any
@@ -148,13 +148,13 @@ func TestQueryMeterCostsPagination(t *testing.T) {
 				return &http.Response{StatusCode: status, Header: headers, Body: io.NopCloser(strings.NewReader(payload)), Request: req}, nil
 			})
 			cred := paginationCredential{}
-			httpOpts := az.DefaultHttpClientOptions(90 * time.Second)
+			httpOpts := az.DefaultHTTPClientOptions(90 * time.Second)
 			httpOpts.ThrottlingPolicy = limiter
 			httpOpts.Transport = transport
-			meters, err := queryMeterCosts(context.Background(), az.NewHttpClient(cred, httpOpts), "test", 1)
+			meters, err := queryMeterCosts(context.Background(), az.NewHTTPClient(cred, httpOpts), "test", 1)
 			if exhausted {
 				var responseErr *azcore.ResponseError
-				if !errors.As(err, &responseErr) || responseErr.StatusCode != 429 || meters != nil {
+				if !errors.As(err, &responseErr) || responseErr.StatusCode != http.StatusTooManyRequests || meters != nil {
 					t.Fatalf("expected error and discarded earlier pages, got %v, %v", meters, err)
 				}
 				if len(continuationTimes) != 6 {

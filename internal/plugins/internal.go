@@ -5,6 +5,7 @@ package plugins
 
 import (
 	"context"
+	"sync"
 
 	"github.com/Azure/azqr/internal/models"
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
@@ -21,12 +22,21 @@ type InternalPluginScanner interface {
 	GetMetadata() PluginMetadata
 }
 
-// internalPluginRegistry holds all registered internal plugins
-var internalPluginRegistry = make(map[string]InternalPluginScanner)
+var (
+	internalPluginMu       sync.RWMutex
+	internalPluginRegistry = make(map[string]InternalPluginScanner)
+)
 
-// RegisterInternalPlugin registers an internal plugin and creates its command
+// RegisterInternalPlugin registers an internal plugin and creates its command. It is intended
+// to be called from init functions and panics when the name is already registered.
 func RegisterInternalPlugin(name string, scanner InternalPluginScanner) {
+	internalPluginMu.Lock()
+	if _, dup := internalPluginRegistry[name]; dup {
+		internalPluginMu.Unlock()
+		panic("plugins: internal plugin registered twice: " + name)
+	}
 	internalPluginRegistry[name] = scanner
+	internalPluginMu.Unlock()
 
 	// Create a Cobra command for this plugin
 	metadata := scanner.GetMetadata()
@@ -52,6 +62,8 @@ func RegisterInternalPlugin(name string, scanner InternalPluginScanner) {
 
 // GetInternalPlugin retrieves a registered internal plugin
 func GetInternalPlugin(name string) (InternalPluginScanner, bool) {
+	internalPluginMu.RLock()
+	defer internalPluginMu.RUnlock()
 	scanner, exists := internalPluginRegistry[name]
 	return scanner, exists
 }
@@ -73,7 +85,6 @@ func createPluginCommand(name, description string) *cobra.Command {
 	cmd.Flags().BoolP("xlsx", "", true, "Create Excel report (default) (default true)")
 	cmd.Flags().BoolP("json", "", false, "Create JSON report files")
 	cmd.Flags().BoolP("csv", "", false, "Create CSV report files")
-	cmd.Flags().BoolP("stdout", "", false, "Write the JSON output to stdout")
 	cmd.Flags().StringP("output-name", "o", "", "Output file name without extension")
 	cmd.Flags().BoolP("mask", "m", true, "Mask the subscription id in the report (default) (default true)")
 	cmd.Flags().StringP("filters", "e", "", "Filters file (YAML format)")

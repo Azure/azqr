@@ -17,9 +17,9 @@ import (
 // Reference: GET /subscriptions/{sub}/providers/Microsoft.CognitiveServices/skus
 type cognitiveServicesSKUItem struct {
 	ResourceType string   `json:"resourceType"` // e.g. "accounts"
-	Name         string   `json:"name"`          // e.g. "S0", "F0"
-	Kind         string   `json:"kind"`          // e.g. "OpenAI", "SpeechServices", "Face"
-	Locations    []string `json:"locations"`     // lowercase or display region names
+	Name         string   `json:"name"`         // e.g. "S0", "F0"
+	Kind         string   `json:"kind"`         // e.g. "OpenAI", "SpeechServices", "Face"
+	Locations    []string `json:"locations"`    // lowercase or display region names
 }
 
 // CognitiveServicesProvider checks Azure Cognitive Services (including Azure OpenAI)
@@ -36,11 +36,13 @@ type cognitiveServicesSKUItem struct {
 // TPM/capacity quota for specific model deployments requires a separate quota query.
 type CognitiveServicesProvider struct{}
 
+// ResourceType returns the resource type handled by the provider.
 func (CognitiveServicesProvider) ResourceType() string {
 	return "microsoft.cognitiveservices/accounts"
 }
 
-func (CognitiveServicesProvider) FetchSKUs(ctx context.Context, subID, region string, client *az.HttpClient) (map[string]types.SKUAvailability, error) {
+// FetchSKUs returns the Cognitive Services SKU availability in the region.
+func (CognitiveServicesProvider) FetchSKUs(ctx context.Context, subID, region string, client *az.HTTPClient) (map[string]types.SKUAvailability, error) {
 	url := "https://management.azure.com/subscriptions/" + subID + "/providers/Microsoft.CognitiveServices/skus?api-version=2024-10-01"
 	target := types.NormalizeRegionName(region)
 

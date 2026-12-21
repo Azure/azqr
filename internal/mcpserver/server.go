@@ -1,96 +1,69 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+// Package mcpserver exposes azqr through the Model Context Protocol. It is a thin adapter over
+// service.Service (stored results) and service.Jobs (scans), so masking, errors, filtering and
+// cancellation behave as they do in the web UI.
 package mcpserver
 
 import (
-	"fmt"
-	"net/http"
-	"time"
-
+	"github.com/Azure/azqr/internal/service"
 	"github.com/mark3labs/mcp-go/server"
 )
 
-var s *server.MCPServer
-
-// ServerMode defines the transport mode for the MCP server
-type ServerMode string
-
-const (
-	ModeStdio ServerMode = "stdio"
-	ModeHTTP  ServerMode = "http"
-)
-
-// StartWithMode starts the MCP server with the specified mode and address
-// mode: "stdio" for standard input/output, "http" for HTTP/SSE
-// addr: address to listen on (only used for HTTP mode, e.g., ":8080")
-// version: version of the MCP server
-func StartWithMode(mode ServerMode, addr, version string) {
-	if version == "" {
-		version = "dev"
-	}
-
-	s = server.NewMCPServer(
-		"Azure Quick Review 🚀",
-		version,
-		server.WithToolCapabilities(true), // Enable tool notifications
-		server.WithResourceCapabilities(true, true),
-		server.WithPromptCapabilities(true),
-		server.WithRecovery(), // Graceful panic recovery
-		server.WithRoots(),
-	)
-
-	RegisterPrompts(s)
-	RegisterTools(s)
-
-	switch mode {
-	case ModeHTTP:
-		// Start Streamable HTTP server (MCP 2025-03 spec)
-		fmt.Printf("Starting MCP server in Streamable HTTP mode on %s\n", addr)
-		httpSrv, mcpHTTPServer := buildHTTPServer(s)
-		if err := mcpHTTPServer.Start(addr); err != nil {
-			fmt.Printf("HTTP server error: %v\n", err)
-		}
-		_ = httpSrv
-	case ModeStdio:
-		fallthrough
-	default:
-		// Start stdio server (default)
-		if err := server.ServeStdio(s); err != nil {
-			fmt.Printf("Stdio server error: %v\n", err)
-		}
-	}
+// Config holds the dependencies and switches of the MCP server.
+type Config struct {
+	Service service.Service
+	Jobs    service.Jobs
+	Version string
+	// Unmask reports that the service returns unmasked subscription IDs. Exports follow it.
+	Unmask bool
+	// AllowDestructive registers azqr_delete_session.
+	AllowDestructive bool
+	// AllowExport registers azqr_export_session. It writes files on the machine running the server.
+	AllowExport bool
 }
 
-// buildHTTPServer constructs the http.Server and StreamableHTTPServer for HTTP/SSE mode.
-//
-// Design rationale (Azure Container Apps / Envoy compatibility):
-//   - WriteTimeout=0: a non-zero value terminates long-lived SSE streams mid-flight.
-//   - X-Accel-Buffering: no / Cache-Control: no-cache: Envoy buffers SSE responses
-//     by default; these headers force pass-through so large StructuredContent payloads
-//     (e.g. full scan results) are streamed to the client immediately rather than being
-//     held in the proxy buffer until the connection closes.
-//   - WithHeartbeatInterval: periodic SSE ping comments prevent intermediate proxies
-//     from dropping idle connections during tool execution.
-func buildHTTPServer(mcpSrv *server.MCPServer) (*http.Server, *server.StreamableHTTPServer) {
-	customSrv := &http.Server{
-		ReadTimeout:  30 * time.Second,
-		WriteTimeout: 0,
-		IdleTimeout:  120 * time.Second,
+const instructions = `Azure Quick Review (azqr) scans Azure resources and stores the results as sessions.
+Workflow: azqr_list_scopes (when subscription IDs are unknown), azqr_start_scan, azqr_get_scan (use waitSeconds), then azqr_get_session and azqr_find_findings.
+Existing results: azqr_list_sessions, azqr_find_findings, azqr_compare_sessions.
+Only one scan runs at a time; scans stop between stages when cancelled.
+Subscription IDs are masked unless the server was started with --unmask.`
+
+// api carries the dependencies shared by tool handlers.
+type api struct {
+	srv *server.MCPServer
+	cfg Config
+}
+
+// New builds the MCP server with its tools, resources and prompts.
+func New(cfg Config) *server.MCPServer {
+	if cfg.Version == "" {
+		cfg.Version = "dev"
 	}
-
-	mcpHTTPServer := server.NewStreamableHTTPServer(mcpSrv,
-		server.WithHeartbeatInterval(15*time.Second),
-		server.WithStreamableHTTPServer(customSrv),
+	s := server.NewMCPServer(
+		"Azure Quick Review",
+		cfg.Version,
+		server.WithInstructions(instructions),
+		server.WithToolCapabilities(false),
+		server.WithResourceCapabilities(false, false),
+		server.WithPromptCapabilities(false),
+		server.WithElicitation(),
+		server.WithRecovery(),
 	)
+	a := &api{srv: s, cfg: cfg}
+	a.registerSessionTools()
+	a.registerFindingTools()
+	a.registerReferenceTools()
+	a.registerScanTools()
+	a.registerExportTool()
+	a.registerDeleteTool()
+	a.registerResources()
+	registerPrompts(s)
+	return s
+}
 
-	mux := http.NewServeMux()
-	mux.Handle("/mcp", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("X-Accel-Buffering", "no")
-		w.Header().Set("Cache-Control", "no-cache")
-		mcpHTTPServer.ServeHTTP(w, r)
-	}))
-	customSrv.Handler = mux
-
-	return customSrv, mcpHTTPServer
+// ServeStdio serves the server over stdin and stdout. Nothing else may write to stdout.
+func ServeStdio(s *server.MCPServer) error {
+	return server.ServeStdio(s)
 }

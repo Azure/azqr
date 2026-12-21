@@ -83,13 +83,13 @@ func TestServiceHealthQueries(t *testing.T) {
 func TestBuildByServiceTable(t *testing.T) {
 	tests := []struct {
 		name   string
-		result *graph.GraphResult
+		result *graph.Result
 		want   [][]string
 	}{
 		{"nil result", nil, nil},
 		{
 			"one row",
-			&graph.GraphResult{Data: []json.RawMessage{json.RawMessage(`{"subscriptionId":"sub","impactedService":"Storage","region":"westus2","percentageOfTimeWithoutEvents":99.6,"events":1,"totalHours":8.73}`)}},
+			&graph.Result{Data: []json.RawMessage{json.RawMessage(`{"subscriptionId":"sub","impactedService":"Storage","region":"westus2","percentageOfTimeWithoutEvents":99.6,"events":1,"totalHours":8.73}`)}},
 			[][]string{{"sub", "Storage", "westus2", "99.60%", "1", "8.73"}},
 		},
 	}

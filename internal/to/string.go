@@ -23,7 +23,8 @@ func String(i interface{}) string {
 	default:
 		jsonStr, err := json.Marshal(i)
 		if err != nil {
-			log.Fatal().Err(err).Msg("Unsupported type found in ARG query result")
+			log.Error().Err(err).Msg("Unsupported type found in ARG query result")
+			return ""
 		}
 		return string(jsonStr)
 	}

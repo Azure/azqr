@@ -47,7 +47,7 @@ func (noopTransport) Do(req *http.Request) (*http.Response, error) {
 // doWithThrottling sends a single request through a pipeline of
 // [ThrottlingPolicy -> terminatorPolicy], returning the terminator (to assert
 // whether the request got past the limiter) and any error.
-func doWithThrottling(t *testing.T, ctx context.Context, url string) (*terminatorPolicy, error) {
+func doWithThrottling(ctx context.Context, t *testing.T, url string) (*terminatorPolicy, error) {
 	t.Helper()
 	term := &terminatorPolicy{}
 	pl := runtime.NewPipeline(
@@ -72,7 +72,7 @@ func TestThrottlingPolicy_PricesBypassesLimiter(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel() // pre-cancel: limiter.Wait would fail instantly if it were called
 
-	term, err := doWithThrottling(t, ctx, "https://prices.azure.com/api/retail/prices?$filter=foo")
+	term, err := doWithThrottling(ctx, t, "https://prices.azure.com/api/retail/prices?$filter=foo")
 	if err != nil {
 		t.Fatalf("expected prices request to bypass the limiter and succeed, got error: %v", err)
 	}
@@ -90,7 +90,7 @@ func TestThrottlingPolicy_GraphIsLimited(t *testing.T) {
 	cancel()
 
 	url := "https://management.azure.com/providers/Microsoft.ResourceGraph/resources?api-version=2021-03-01"
-	term, err := doWithThrottling(t, ctx, url)
+	term, err := doWithThrottling(ctx, t, url)
 	if err == nil {
 		t.Fatal("expected a throttling/context error for a rate-limited endpoint, got nil")
 	}

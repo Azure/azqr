@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -238,12 +239,12 @@ func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscri
 		// NFR-002), before building any row, so every row's cost columns are
 		// computed from an already-populated cache rather than triggering
 		// lookups interleaved with record building.
-		httpClient := az.NewHttpClient(cred, az.DefaultHttpClientOptions(30*time.Second))
+		httpClient := az.NewHTTPClient(cred, az.DefaultHTTPClientOptions(30*time.Second))
 		priceCache := collectVMPrices(ctx, httpClient, uniqueSKURegionPairs(rows))
 
 		var activeRows []vmModernizationRow
 		for _, r := range rows {
-			if params.Filters.Azqr.IsSubscriptionExcluded(r.SubscriptionID) {
+			if params != nil && params.Filters != nil && params.Filters.Azqr.IsSubscriptionExcluded(r.SubscriptionID) {
 				continue
 			}
 			subscriptionName := subscriptions[r.SubscriptionID]
@@ -391,7 +392,7 @@ type aroClusterRow struct {
 	AROResourceGroupID string `json:"AROResourceGroupId"`
 }
 
-func loadAROClusters(ctx context.Context, query func(context.Context, string, map[string]string, ...graph.QueryOptions) (*graph.GraphResult, error), subscriptions map[string]string) map[string]aroClusterRow {
+func loadAROClusters(ctx context.Context, query func(context.Context, string, map[string]string, ...graph.QueryOptions) (*graph.Result, error), subscriptions map[string]string) map[string]aroClusterRow {
 	clusters := make(map[string]aroClusterRow)
 	log.Debug().Msg("Executing VM modernization ARO cluster ARG query")
 	result, err := query(ctx, discoverAssessAROQuery, subscriptions)
@@ -436,7 +437,7 @@ const (
 // loadBackupPolicySubtypes returns a lowercase VM ID to policy subtype map. The
 // bool reports whether the query succeeded, so a failed query can be told
 // apart from a VM that simply has no backup.
-func loadBackupPolicySubtypes(ctx context.Context, query func(context.Context, string, map[string]string, ...graph.QueryOptions) (*graph.GraphResult, error), subscriptions map[string]string) (map[string]string, bool) {
+func loadBackupPolicySubtypes(ctx context.Context, query func(context.Context, string, map[string]string, ...graph.QueryOptions) (*graph.Result, error), subscriptions map[string]string) (map[string]string, bool) {
 	subtypes := make(map[string]string)
 	log.Debug().Msg("Executing VM modernization backup policy ARG query")
 	result, err := query(ctx, discoverAssessBackupQuery, subscriptions)
@@ -479,7 +480,7 @@ type vmssPoolRow struct {
 	PoolModelVMSize   string `json:"PoolModelVMSize"`
 }
 
-func loadVMSSPools(ctx context.Context, query func(context.Context, string, map[string]string, ...graph.QueryOptions) (*graph.GraphResult, error), subscriptions map[string]string) map[string]vmssPoolRow {
+func loadVMSSPools(ctx context.Context, query func(context.Context, string, map[string]string, ...graph.QueryOptions) (*graph.Result, error), subscriptions map[string]string) map[string]vmssPoolRow {
 	pools := make(map[string]vmssPoolRow)
 	log.Debug().Msg("Executing VM modernization VMSS pool ARG query")
 	result, err := query(ctx, discoverAssessVMSSQuery, subscriptions)
@@ -673,12 +674,12 @@ func (r vmModernizationRow) toRecord(subscriptionName string, priceCache *vmPric
 		orNA(r.ImageSKU),
 		orNA(r.ImageVersion),
 		orNA(r.OSDiskType),
-		fmt.Sprintf("%d", r.OSDiskSizeGB),
+		strconv.FormatInt(r.OSDiskSizeGB, 10),
 		orNA(r.EphemeralOSDisk),
-		fmt.Sprintf("%d", r.DataDiskCount),
+		strconv.FormatInt(r.DataDiskCount, 10),
 		orNA(r.UltraSSDEnabled),
 		orNA(r.LicenseType),
-		fmt.Sprintf("%d", r.NICCount),
+		strconv.FormatInt(r.NICCount, 10),
 		orNA(r.AcceleratedNetworking),
 		orNA(r.IPForwarding),
 		orNA(r.SecurityType),
@@ -820,7 +821,7 @@ const (
 	patternAVDPooled          = "B: AVD pooled host pool"
 	patternCertifiedAppliance = "G: Certified ISV appliance"
 	patternCustomerManaged    = "E: Customer-managed VM (default)"
-	patternSAPWorkload        = "F: SAP workload"
+	patternSAPWorkload        = "F: SAP workload" //nolint:gosec // G101: workload pattern label, not a credential
 )
 
 // classifyWorkloadPattern derives the Discover-phase workload pattern using
