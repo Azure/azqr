@@ -8,6 +8,7 @@ import (
 	_ "embed"
 	"fmt"
 	"sort"
+	"strconv"
 
 	"github.com/Azure/azqr/internal/graph"
 	"github.com/Azure/azqr/internal/models"
@@ -147,7 +148,7 @@ func (s *ServiceHealthScanner) Scan(ctx context.Context, cred azcore.TokenCreden
 }
 
 // buildByServiceTable converts the by-service query result into a table with headers.
-func buildByServiceTable(result *graph.Result) [][]string {
+func buildByServiceTable(result *graph.GraphResult) [][]string {
 	table := [][]string{{"Subscription ID", "Impacted Service", "Region", "Event-Free %", "Events Count", "Impact Hours"}}
 	if result == nil || result.Data == nil {
 		return table
