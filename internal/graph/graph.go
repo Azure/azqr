@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"sort"
 	"strconv"
 	"time"
 
@@ -112,6 +113,7 @@ func (q *GraphQueryClient) Query(ctx context.Context, query string, subscription
 	for s := range subscriptions {
 		subscriptionIDs = append(subscriptionIDs, s)
 	}
+	sort.Strings(subscriptionIDs)
 
 	// Run the query in batches of 300 subscriptions
 	const batchSize = 300
