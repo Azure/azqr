@@ -27,6 +27,15 @@ var stageOptionRegistry = map[string]map[string]OptionSpec{
 	},
 }
 
+// PluginStageOptions returns the options accepted as plugin.<key>=<value> stage parameters.
+func PluginStageOptions() map[string]OptionSpec {
+	out := make(map[string]OptionSpec, len(stageOptionRegistry[StageNamePlugin]))
+	for k, v := range stageOptionRegistry[StageNamePlugin] {
+		out[k] = v
+	}
+	return out
+}
+
 // ParseAndValidateStageParams parses and validates stage parameters against the registry.
 // Returns a map of stage -> options with typed values according to the schema.
 // Errors on unknown stage, unknown key for a stage, or type mismatch.

@@ -25,7 +25,7 @@ type costTestTransport func(*http.Request) (*http.Response, error)
 
 func (f costTestTransport) Do(req *http.Request) (*http.Response, error) { return f(req) }
 
-// TestCostManagementPipelines exercises HttpClient's cost pipeline directly. There is no
+// TestCostManagementPipelines exercises HTTPClient's cost pipeline directly. There is no
 // longer a typed armcostmanagement.QueryClient to compare against: it has no pager for
 // Usage, so both the region-selection plugin and the ordinary CostScanner now issue every
 // page (including the first) through this raw HTTP pipeline via QueryCostManagementPages.
@@ -34,7 +34,7 @@ func TestCostManagementPipelines(t *testing.T) {
 	// including waits longer than one minute, without wall-clock delays.
 	synctest.Test(t, func(t *testing.T) {
 		cred := &mockCredential{token: "test-token"}
-		limiter := &throttling.ThrottlingPolicy{CostLimiter: rate.NewLimiter(rate.Every(5*time.Second), 1)}
+		limiter := &throttling.Policy{CostLimiter: rate.NewLimiter(rate.Every(5*time.Second), 1)}
 		for _, scenario := range []struct {
 			name      string
 			header    string
@@ -115,11 +115,11 @@ func TestCostManagementPipelines(t *testing.T) {
 					retries = scenario.retries
 				}
 				start := time.Now()
-				opts := DefaultHttpClientOptions(90 * time.Second)
+				opts := DefaultHTTPClientOptions(90 * time.Second)
 				opts.ThrottlingPolicy = limiter
 				opts.Transport = transport
 				opts.MaxRetries = retries
-				_, _, err := NewHttpClient(cred, opts).DoPost(ctx,
+				_, _, err := NewHTTPClient(cred, opts).DoPost(ctx,
 					"https://management.azure.com/subscriptions/test/providers/Microsoft.CostManagement/query?$skiptoken=private",
 					NopReadSeekCloser{bytes.NewReader([]byte(`{"type":"ActualCost"}`))})
 				if (err != nil) != scenario.wantErr {
@@ -151,7 +151,7 @@ func TestCostManagementPipelines(t *testing.T) {
 				}
 				if scenario.name == "exhausted" {
 					var responseErr *azcore.ResponseError
-					if !errors.As(err, &responseErr) || responseErr.StatusCode != 429 {
+					if !errors.As(err, &responseErr) || responseErr.StatusCode != http.StatusTooManyRequests {
 						t.Fatalf("response error lost: %v", err)
 					}
 				}
@@ -186,11 +186,11 @@ func costQueuedRequests(t *testing.T, cred azcore.TokenCredential, limiter polic
 	start := time.Now()
 	for range 7 {
 		wg.Go(func() {
-			opts := DefaultHttpClientOptions(90 * time.Second)
+			opts := DefaultHTTPClientOptions(90 * time.Second)
 			opts.ThrottlingPolicy = limiter
 			opts.Transport = transport
 			// Different client instances must still coordinate the same scope.
-			_, _, err := NewHttpClient(cred, opts).DoPost(context.Background(),
+			_, _, err := NewHTTPClient(cred, opts).DoPost(context.Background(),
 				"https://management.azure.com/subscriptions/queued/providers/Microsoft.CostManagement/query",
 				NopReadSeekCloser{bytes.NewReader([]byte("{}"))})
 			if err != nil {
@@ -217,10 +217,10 @@ func costCancellation(t *testing.T, cred azcore.TokenCredential, limiter policy.
 			StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("{}")), Request: req,
 		}, nil
 	})
-	opts := DefaultHttpClientOptions(90 * time.Second)
+	opts := DefaultHTTPClientOptions(90 * time.Second)
 	opts.ThrottlingPolicy = limiter
 	opts.Transport = transport
-	client := NewHttpClient(cred, opts)
+	client := NewHTTPClient(cred, opts)
 	url := "https://management.azure.com/subscriptions/cancel/providers/Microsoft.CostManagement/query"
 	ctx := policy.WithHTTPHeader(context.Background(), http.Header{"Clienttype": []string{"custom-client"}})
 	if _, _, err := client.DoPost(ctx, url, NopReadSeekCloser{bytes.NewReader([]byte("{}"))}); err != nil {
@@ -245,14 +245,14 @@ func TestNonCostPipelineUnchanged(t *testing.T) {
 		"https://prices.azure.com/api/retail/prices",
 	} {
 		var calls int
-		opts := DefaultHttpClientOptions(time.Second)
+		opts := DefaultHTTPClientOptions(time.Second)
 		opts.Transport = costTestTransport(func(req *http.Request) (*http.Response, error) {
 			calls++
 			if req.Header.Get("ClientType") != "" {
 				t.Error("Cost Management ClientType added to unrelated endpoint")
 			}
 			return &http.Response{
-				StatusCode: 429,
+				StatusCode: http.StatusTooManyRequests,
 				Header: http.Header{
 					"Retry-After": []string{"120"},
 					"X-Ms-Ratelimit-Microsoft.Costmanagement-Entity-Retry-After": []string{"180"},
@@ -260,7 +260,7 @@ func TestNonCostPipelineUnchanged(t *testing.T) {
 				Body: io.NopCloser(strings.NewReader(`{"error":{"code":"429"}}`)), Request: req,
 			}, nil
 		})
-		_, resp, err := NewHttpClient(&mockCredential{token: "test-token"}, opts).DoPost(context.Background(), url, nil)
+		_, resp, err := NewHTTPClient(&mockCredential{token: "test-token"}, opts).DoPost(context.Background(), url, nil)
 		if err == nil || calls != 1 {
 			t.Fatalf("non-Cost retry cap changed: calls %d, err %v", calls, err)
 		}

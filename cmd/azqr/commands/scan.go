@@ -27,7 +27,6 @@ func init() {
 	scanCmd.PersistentFlags().BoolP("xlsx", "", true, "Create Excel report (default) (default true)")
 	scanCmd.PersistentFlags().BoolP("json", "", false, "Create JSON report files")
 	scanCmd.PersistentFlags().BoolP("csv", "", false, "Create CSV report files")
-	scanCmd.PersistentFlags().BoolP("stdout", "", false, "Write the JSON output to stdout")
 	scanCmd.PersistentFlags().StringP("output-name", "o", "", "Output file name without extension")
 	scanCmd.PersistentFlags().BoolP("mask", "m", true, "Mask the subscription id in the report (default) (default true)")
 	scanCmd.PersistentFlags().StringP("filters", "e", "", "Filters file (YAML format)")
@@ -51,7 +50,7 @@ var scanCmd = &cobra.Command{
 	Long:         "Scan Azure Resources",
 	Args:         cobra.NoArgs,
 	SilenceUsage: true,
-	RunE: func(cmd *cobra.Command, args []string) error {
+	RunE: func(cmd *cobra.Command, _ []string) error {
 		scannerKeys, _ := models.GetScanners()
 		return scan(cmd, scannerKeys)
 	},
@@ -68,7 +67,6 @@ func scan(cmd *cobra.Command, scannerKeys []string) error {
 	csv, _ := cmd.Flags().GetBool("csv")
 	json, _ := cmd.Flags().GetBool("json")
 	mask, _ := cmd.Flags().GetBool("mask")
-	stdout, _ := cmd.Flags().GetBool("stdout")
 	filtersFile, _ := cmd.Flags().GetString("filters")
 	failOn, _ := cmd.Flags().GetString("fail-on")
 	sarifEnabled, _ := cmd.Flags().GetBool("sarif")
@@ -118,9 +116,8 @@ func scan(cmd *cobra.Command, scannerKeys []string) error {
 		Stages:                 stageConfigs,
 		Xlsx:                   xlsx,
 		Csv:                    csv,
-		Json:                   json,
+		JSON:                   json,
 		Mask:                   mask,
-		Stdout:                 stdout,
 		ScannerKeys:            scannerKeys,
 		Filters:                filters,
 		EnabledInternalPlugins: enabledInternalPlugins,
@@ -132,12 +129,12 @@ func scan(cmd *cobra.Command, scannerKeys []string) error {
 	}
 
 	scanner := pipeline.Scanner{}
-	reportData, err := scanner.Scan(&params)
+	summary, err := scanner.Scan(&params)
 	if err != nil {
 		return err
 	}
 	if gateEnabled {
-		return checkGate(cmd, reportData.Summary, gateCriterion)
+		return checkGate(cmd, summary, gateCriterion)
 	}
 	return nil
 }
@@ -165,7 +162,6 @@ func scanWithPlugin(cmd *cobra.Command, scannerKeys []string, pluginName string)
 	json, _ := cmd.Flags().GetBool("json")
 	mask, _ := cmd.Flags().GetBool("mask")
 	debug, _ := cmd.Flags().GetBool("debug")
-	stdout, _ := cmd.Flags().GetBool("stdout")
 	filtersFile, _ := cmd.Flags().GetString("filters")
 
 	// Get profiling flags if available
@@ -202,9 +198,8 @@ func scanWithPlugin(cmd *cobra.Command, scannerKeys []string, pluginName string)
 		Stages:                 stageConfigs,
 		Xlsx:                   xlsx,
 		Csv:                    csv,
-		Json:                   json,
+		JSON:                   json,
 		Mask:                   mask,
-		Stdout:                 stdout,
 		Debug:                  debug,
 		ScannerKeys:            scannerKeys,
 		Filters:                filters,

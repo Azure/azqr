@@ -26,7 +26,8 @@ func GetScannerKeys() []string {
 // GetScannerByKey returns scanners for a specific service abbreviation
 // Returns nil if the key doesn't exist
 func GetScannerByKey(key string) []models.IAzureScanner {
-	return models.ScannerList[key]
+	list, _ := models.ScannersFor(key)
+	return list
 }
 
 // GetScannerCount returns the total number of registered scanner instances
@@ -34,7 +35,7 @@ func GetScannerCount() int {
 	return len(GetAllScanners())
 }
 
-// GetScannerInfo returns metadata about all registered scanners
+// ScannerInfo describes a registered scanner.
 type ScannerInfo struct {
 	Key           string
 	ResourceTypes []string

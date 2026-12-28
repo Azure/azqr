@@ -43,15 +43,7 @@ func TestCountResourcesByTypeAndSubscription(t *testing.T) {
 
 func initializeTestFilters(t *testing.T) *models.Filters {
 	t.Helper()
-	original, existed := models.ScannerList["vm"]
-	models.ScannerList["vm"] = []models.IAzureScanner{testResourceScanner{}}
-	t.Cleanup(func() {
-		if existed {
-			models.ScannerList["vm"] = original
-		} else {
-			delete(models.ScannerList, "vm")
-		}
-	})
+	t.Cleanup(models.ReplaceScanners(map[string][]models.IAzureScanner{"vm": {testResourceScanner{}}}))
 	// NewFilters cannot expose its internal indexes to this package, so use a real
 	// temporary YAML file through LoadFilters.
 	path := t.TempDir() + "/filters.yml"

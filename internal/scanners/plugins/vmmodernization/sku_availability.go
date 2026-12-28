@@ -179,7 +179,7 @@ func sortedKeys(m map[string]bool) []string {
 
 // fetchRegionVMSKUs lists the virtual machine SKUs of one region, following
 // nextLink, and returns them keyed by lowercase size name.
-func fetchRegionVMSKUs(ctx context.Context, httpClient *az.HttpClient, subscriptionID, region string) (map[string]vmSKUDetail, error) {
+func fetchRegionVMSKUs(ctx context.Context, httpClient *az.HTTPClient, subscriptionID, region string) (map[string]vmSKUDetail, error) {
 	next := fmt.Sprintf("%s/subscriptions/%s/providers/Microsoft.Compute/skus?api-version=%s&$filter=%s",
 		resourceManagerBaseURL(), subscriptionID, skuAvailabilityAPIVersion, url.QueryEscape("location eq '"+region+"'"))
 
@@ -208,7 +208,7 @@ func fetchRegionVMSKUs(ctx context.Context, httpClient *az.HttpClient, subscript
 // unique (subscription, region) pair, concurrently. A failed fetch is logged
 // and leaves the matching field nil, so its rows read Unknown instead of
 // failing the scan.
-func collectRegionSKUData(ctx context.Context, cred azcore.TokenCredential, httpClient *az.HttpClient, pairs []subscriptionRegion) map[subscriptionRegion]*regionSKUData {
+func collectRegionSKUData(ctx context.Context, cred azcore.TokenCredential, httpClient *az.HTTPClient, pairs []subscriptionRegion) map[subscriptionRegion]*regionSKUData {
 	data := make(map[subscriptionRegion]*regionSKUData, len(pairs))
 	if len(pairs) == 0 || httpClient == nil {
 		return data
@@ -382,6 +382,54 @@ func joinOrNA(values []string) string {
 	return strings.Join(values, ", ")
 }
 
+// availabilityColumns holds the evaluated availability and quota cells of one sheet row.
+type availabilityColumns struct {
+	availability, quotaStatus, reasons, zones, family, vcpusNeeded, quotaAvailable string
+}
+
+// evaluateAvailabilityRow resolves availability and quota cells for a target SKU in a region.
+func evaluateAvailabilityRow(key availabilityKey, group *availabilityGroup, regionData *regionSKUData) availabilityColumns {
+	cols := availabilityColumns{
+		availability:   availabilityUnknown,
+		quotaStatus:    quotaUnknown,
+		reasons:        "N/A",
+		zones:          "N/A",
+		family:         "N/A",
+		vcpusNeeded:    "N/A",
+		quotaAvailable: "N/A",
+	}
+	if regionData == nil || regionData.SKUs == nil {
+		return cols
+	}
+
+	detail, found := regionData.SKUs[strings.ToLower(key.TargetSKU)]
+	if !found {
+		cols.availability = availabilityNotOffered
+		cols.quotaStatus = quotaNotApplicable
+		return cols
+	}
+
+	cols.availability = detail.Availability
+	cols.reasons = joinOrNA(detail.Reasons)
+	cols.zones = joinOrNA(detail.Zones)
+	if detail.Family != "" {
+		cols.family = detail.Family
+	}
+	needed := 0
+	if detail.VCPUs > 0 {
+		needed = group.VMCount * detail.VCPUs
+		cols.vcpusNeeded = strconv.Itoa(needed)
+	}
+	if regionData.Quota != nil && detail.Family != "" {
+		entry, hasEntry := regionData.Quota[strings.ToLower(detail.Family)]
+		if hasEntry {
+			cols.quotaAvailable = strconv.Itoa(entry.Available)
+		}
+		cols.quotaStatus = classifyQuotaStatus(needed, entry, hasEntry)
+	}
+	return cols
+}
+
 // buildSKUAvailabilitySheet renders the availability and quota sheet. It
 // returns nil when there is nothing to evaluate. Like the notices sheet it has
 // no ColumnMetadata, so the main sheet's schema is unaffected.
@@ -423,42 +471,13 @@ func buildSKUAvailabilitySheet(groups map[availabilityKey]*availabilityGroup, da
 		group := groups[key]
 		regionData := data[subscriptionRegion{SubscriptionID: key.SubscriptionID, Region: key.Region}]
 
-		availability := availabilityUnknown
-		reasons, zones := "N/A", "N/A"
-		family, vcpusNeeded, quotaAvailable, quotaStatus := "N/A", "N/A", "N/A", quotaUnknown
-
-		if regionData != nil && regionData.SKUs != nil {
-			detail, found := regionData.SKUs[strings.ToLower(key.TargetSKU)]
-			if !found {
-				availability = availabilityNotOffered
-				quotaStatus = quotaNotApplicable
-			} else {
-				availability = detail.Availability
-				reasons = joinOrNA(detail.Reasons)
-				zones = joinOrNA(detail.Zones)
-				if detail.Family != "" {
-					family = detail.Family
-				}
-				needed := 0
-				if detail.VCPUs > 0 {
-					needed = group.VMCount * detail.VCPUs
-					vcpusNeeded = strconv.Itoa(needed)
-				}
-				if regionData.Quota != nil && detail.Family != "" {
-					entry, hasEntry := regionData.Quota[strings.ToLower(detail.Family)]
-					if hasEntry {
-						quotaAvailable = strconv.Itoa(entry.Available)
-					}
-					quotaStatus = classifyQuotaStatus(needed, entry, hasEntry)
-				}
-			}
-		}
+		cols := evaluateAvailabilityRow(key, group, regionData)
 
 		table = append(table, []string{
 			subscriptionName(key.SubscriptionID), key.Region, key.TargetSKU,
 			formatSourceSizes(group.SourceSizes), strconv.Itoa(group.VMCount),
-			availability, quotaStatus, reasons, zones,
-			family, vcpusNeeded, quotaAvailable,
+			cols.availability, cols.quotaStatus, cols.reasons, cols.zones,
+			cols.family, cols.vcpusNeeded, cols.quotaAvailable,
 		})
 	}
 

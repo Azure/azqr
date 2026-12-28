@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+// Package commands implements the azqr CLI commands.
 package commands
 
 import (
@@ -13,13 +14,13 @@ import (
 )
 
 func init() {
-	alternativeVmSkuCmd.Flags().StringP("sku", "s", "", "Azure VM SKU name to find alternatives for (required)")
-	alternativeVmSkuCmd.Flags().IntP("top", "n", 10, "Number of alternative SKUs to return")
-	_ = alternativeVmSkuCmd.MarkFlagRequired("sku")
-	rootCmd.AddCommand(alternativeVmSkuCmd)
+	alternativeVMSkuCmd.Flags().StringP("sku", "s", "", "Azure VM SKU name to find alternatives for (required)")
+	alternativeVMSkuCmd.Flags().IntP("top", "n", 10, "Number of alternative SKUs to return")
+	_ = alternativeVMSkuCmd.MarkFlagRequired("sku")
+	rootCmd.AddCommand(alternativeVMSkuCmd)
 }
 
-var alternativeVmSkuCmd = &cobra.Command{
+var alternativeVMSkuCmd = &cobra.Command{
 	Use:   "alternative-vm-sku",
 	Short: "Find alternative VM SKUs similar to the given SKU",
 	Long: `Find alternative Azure VM SKUs ranked by compatibility score.
@@ -46,7 +47,7 @@ capacity, so validate any alternative before using it.
 
 Returns the top N results (default 10) as JSON.`,
 	SilenceUsage: true,
-	RunE: func(cmd *cobra.Command, args []string) error {
+	RunE: func(cmd *cobra.Command, _ []string) error {
 		skuName, _ := cmd.Flags().GetString("sku")
 		top, _ := cmd.Flags().GetInt("top")
 

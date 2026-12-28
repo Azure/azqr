@@ -27,7 +27,7 @@ import (
 type DiagnosticSettingRecommendation struct {
 	RecommendationID string // The unique ID for this recommendation (e.g., "vwa-001")
 	Recommendation   string // The recommendation text to display
-	LearnMoreUrl     string // URL to documentation for more information
+	LearnMoreURL     string // URL to documentation for more information
 }
 
 // typesWithDiagnosticSettingsSupport maps Azure resource types (lowercase) to their diagnostic settings recommendations.
@@ -39,207 +39,207 @@ var typesWithDiagnosticSettingsSupport = map[string]*DiagnosticSettingRecommenda
 	"microsoft.datafactory/factories": {
 		RecommendationID: "adf-001",
 		Recommendation:   "Azure Data Factory should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/data-factory/monitor-configure-diagnostics",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/data-factory/monitor-configure-diagnostics",
 	},
 	"microsoft.cdn/profiles": {
 		RecommendationID: "afd-001",
 		Recommendation:   "Azure FrontDoor should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/frontdoor/standard-premium/how-to-logs",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/frontdoor/standard-premium/how-to-logs",
 	},
 	"microsoft.network/azurefirewalls": {
 		RecommendationID: "afw-001",
 		Recommendation:   "Azure Firewall should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://docs.microsoft.com/en-us/azure/firewall/logs-and-metrics",
+		LearnMoreURL:     "https://docs.microsoft.com/en-us/azure/firewall/logs-and-metrics",
 	},
 	"microsoft.network/applicationgateways": {
 		RecommendationID: "agw-005",
 		Recommendation:   "Application Gateway: Monitor and Log the configurations and traffic",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/application-gateway/application-gateway-diagnostics#diagnostic-logging",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/application-gateway/application-gateway-diagnostics#diagnostic-logging",
 	},
 	"microsoft.cognitiveservices/accounts": {
 		RecommendationID: "aif-001",
 		Recommendation:   "Service should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/event-hubs/monitor-event-hubs#collection-and-routing",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/event-hubs/monitor-event-hubs#collection-and-routing",
 	},
 	"microsoft.containerservice/managedclusters": {
 		RecommendationID: "aks-001",
 		Recommendation:   "AKS Cluster should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/aks/monitor-aks#collect-resource-logs",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/aks/monitor-aks#collect-resource-logs",
 	},
 	"microsoft.apimanagement/service": {
 		RecommendationID: "apim-001",
 		Recommendation:   "APIM should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/api-management/api-management-howto-use-azure-monitor#resource-logs",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/api-management/api-management-howto-use-azure-monitor#resource-logs",
 	},
 	"microsoft.appconfiguration/configurationstores": {
 		RecommendationID: "appcs-001",
 		Recommendation:   "AppConfiguration should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/azure-app-configuration/monitor-app-configuration?tabs=portal",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/azure-app-configuration/monitor-app-configuration?tabs=portal",
 	},
 	"microsoft.analysisservices/servers": {
 		RecommendationID: "as-001",
 		Recommendation:   "Azure Analysis Service should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/analysis-services/analysis-services-logging",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/analysis-services/analysis-services-logging",
 	},
 	"microsoft.web/serverfarms": {
 		RecommendationID: "asp-001",
 		Recommendation:   "Plan should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/azure-monitor/essentials/diagnostic-settings",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/azure-monitor/essentials/diagnostic-settings",
 	},
 	"microsoft.web/sites": {
 		RecommendationID: "app-001",
 		Recommendation:   "App should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/app-service/troubleshoot-diagnostic-logs#send-logs-to-azure-monitor",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/app-service/troubleshoot-diagnostic-logs#send-logs-to-azure-monitor",
 	},
 	"microsoft.app/managedenvironments": {
 		RecommendationID: "cae-001",
 		Recommendation:   "Container Apps Environment should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/container-apps/log-options#diagnostic-settings",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/container-apps/log-options#diagnostic-settings",
 	},
 	"microsoft.documentdb/databaseaccounts": {
 		RecommendationID: "cosmos-001",
 		Recommendation:   "CosmosDB should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/cosmos-db/monitor-resource-logs",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/cosmos-db/monitor-resource-logs",
 	},
 	"microsoft.containerregistry/registries": {
 		RecommendationID: "cr-001",
 		Recommendation:   "ContainerRegistry should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/container-registry/monitor-service",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/container-registry/monitor-service",
 	},
 	"microsoft.databricks/workspaces": {
 		RecommendationID: "dbw-001",
 		Recommendation:   "Azure Databricks should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/databricks/administration-guide/account-settings/audit-log-delivery",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/databricks/administration-guide/account-settings/audit-log-delivery",
 	},
 	"microsoft.kusto/clusters": {
 		RecommendationID: "dec-001",
 		Recommendation:   "Azure Data Explorer should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/data-explorer/using-diagnostic-logs",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/data-explorer/using-diagnostic-logs",
 	},
 	"microsoft.eventgrid/domains": {
 		RecommendationID: "evgd-001",
 		Recommendation:   "Event Grid Domain should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/event-grid/diagnostic-logs",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/event-grid/diagnostic-logs",
 	},
 	"microsoft.eventhub/namespaces": {
 		RecommendationID: "evh-001",
 		Recommendation:   "Event Hub Namespace should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/event-hubs/monitor-event-hubs#collection-and-routing",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/event-hubs/monitor-event-hubs#collection-and-routing",
 	},
 	"microsoft.machinelearningservices/workspaces": {
 		RecommendationID: "hub-006",
 		Recommendation:   "Service should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/event-hubs/monitor-event-hubs#collection-and-routing",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/event-hubs/monitor-event-hubs#collection-and-routing",
 	},
 	"microsoft.keyvault/vaults": {
 		RecommendationID: "kv-001",
 		Recommendation:   "Key Vault should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/key-vault/general/monitor-key-vault",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/key-vault/general/monitor-key-vault",
 	},
 	"microsoft.network/loadbalancers": {
 		RecommendationID: "lb-001",
 		Recommendation:   "Load Balancer should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/load-balancer/monitor-load-balancer#creating-a-diagnostic-setting",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/load-balancer/monitor-load-balancer#creating-a-diagnostic-setting",
 	},
 	"microsoft.logic/workflows": {
 		RecommendationID: "logic-001",
 		Recommendation:   "Logic App should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/logic-apps/monitor-workflows-collect-diagnostic-data",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/logic-apps/monitor-workflows-collect-diagnostic-data",
 	},
 	"microsoft.dbformariadb/servers": {
 		RecommendationID: "maria-001",
 		Recommendation:   "MariaDB should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/azure-monitor/essentials/diagnostic-settings",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/azure-monitor/essentials/diagnostic-settings",
 	},
 	"microsoft.dbformysql/servers": {
 		RecommendationID: "mysql-001",
 		Recommendation:   "Azure Database for MySQL - Single Server should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/mysql/single-server/concepts-monitoring#server-logs",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/mysql/single-server/concepts-monitoring#server-logs",
 	},
 	"microsoft.dbformysql/flexibleservers": {
 		RecommendationID: "mysqlf-001",
 		Recommendation:   "Azure Database for MySQL - Flexible Server should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/mysql/flexible-server/tutorial-query-performance-insights#set-up-diagnostics",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/mysql/flexible-server/tutorial-query-performance-insights#set-up-diagnostics",
 	},
 	"microsoft.network/natgateways": {
 		RecommendationID: "ng-001",
 		Recommendation:   "NAT Gateway should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/nat-gateway/nat-metrics",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/nat-gateway/nat-metrics",
 	},
 	"microsoft.network/networksecuritygroups": {
 		RecommendationID: "nsg-001",
 		Recommendation:   "NSG should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-nsg-manage-log",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-nsg-manage-log",
 	},
 	"microsoft.dbforpostgresql/servers": {
 		RecommendationID: "psql-001",
 		Recommendation:   "PostgreSQL should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/postgresql/single-server/concepts-server-logs#resource-logs",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/postgresql/single-server/concepts-server-logs#resource-logs",
 	},
 	"microsoft.dbforpostgresql/flexibleservers": {
 		RecommendationID: "psqlf-001",
 		Recommendation:   "PostgreSQL should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/howto-configure-and-access-logs",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/howto-configure-and-access-logs",
 	},
 	"microsoft.cache/redis": {
 		RecommendationID: "redis-001",
 		Recommendation:   "Redis should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/azure-cache-for-redis/cache-monitor-diagnostic-settings",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/azure-cache-for-redis/cache-monitor-diagnostic-settings",
 	},
 	"microsoft.servicebus/namespaces": {
 		RecommendationID: "sb-001",
 		Recommendation:   "Service Bus should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/service-bus-messaging/monitor-service-bus#collection-and-routing",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/service-bus-messaging/monitor-service-bus#collection-and-routing",
 	},
 	"microsoft.signalrservice/signalr": {
 		RecommendationID: "sigr-001",
 		Recommendation:   "SignalR should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/azure-signalr/signalr-howto-diagnostic-logs",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/azure-signalr/signalr-howto-diagnostic-logs",
 	},
 	"microsoft.sql/servers/databases": {
 		RecommendationID: "sqldb-001",
 		Recommendation:   "SQL Database should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/azure-monitor/essentials/diagnostic-settings",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/azure-monitor/essentials/diagnostic-settings",
 	},
 	"microsoft.search/searchservices": {
 		RecommendationID: "srch-006",
 		Recommendation:   "Azure AI Search should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/search/search-monitor-enable-logging",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/search/search-monitor-enable-logging",
 	},
 	"microsoft.storage/storageaccounts": {
 		RecommendationID: "st-001",
 		Recommendation:   "Storage should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/storage/blobs/monitor-blob-storage",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/storage/blobs/monitor-blob-storage",
 	},
 	"microsoft.synapse/workspaces": {
 		RecommendationID: "synw-001",
 		Recommendation:   "Azure Synapse Workspace should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/data-factory/monitor-configure-diagnostics",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/data-factory/monitor-configure-diagnostics",
 	},
 	"microsoft.network/trafficmanagerprofiles": {
 		RecommendationID: "traf-001",
 		Recommendation:   "Traffic Manager should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/traffic-manager/traffic-manager-diagnostic-logs",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/traffic-manager/traffic-manager-diagnostic-logs",
 	},
 	"microsoft.network/virtualnetworkgateways": {
 		RecommendationID: "vgw-001",
 		Recommendation:   "Virtual Network Gateway should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/vpn-gateway/monitor-vpn-gateway",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/vpn-gateway/monitor-vpn-gateway",
 	},
 	"microsoft.network/virtualnetworks": {
 		RecommendationID: "vnet-001",
 		Recommendation:   "Virtual Network should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/virtual-network/monitor-virtual-network#collection-and-routing",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/virtual-network/monitor-virtual-network#collection-and-routing",
 	},
 	"microsoft.network/virtualwans": {
 		RecommendationID: "vwa-001",
 		Recommendation:   "Virtual WAN should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/virtual-wan/monitor-virtual-wan",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/virtual-wan/monitor-virtual-wan",
 	},
 	"microsoft.signalrservice/webpubsub": {
 		RecommendationID: "wps-001",
 		Recommendation:   "Web Pub Sub should have diagnostic settings enabled",
-		LearnMoreUrl:     "https://learn.microsoft.com/en-us/azure/azure-web-pubsub/howto-troubleshoot-resource-logs",
+		LearnMoreURL:     "https://learn.microsoft.com/en-us/azure/azure-web-pubsub/howto-troubleshoot-resource-logs",
 	},
 	// Legacy/system resource types that support diagnostic settings but don't have dedicated scanners with rules
 	"microsoft.network/networkinterfaces":                       nil,
@@ -279,8 +279,7 @@ var typesWithDiagnosticSettingsSupport = map[string]*DiagnosticSettingRecommenda
 
 // DiagnosticSettingsScanner - scanner for diagnostic settings
 type DiagnosticSettingsScanner struct {
-	ctx         context.Context
-	httpClient  *az.HttpClient
+	httpClient  *az.HTTPClient
 	scanContext *models.ScanParams
 }
 
@@ -313,11 +312,11 @@ func GetRecommendations() map[string]map[string]models.GraphRecommendation {
 				Impact:           string(models.ImpactLow),
 				LearnMoreLink: []struct {
 					Name string `yaml:"name"`
-					Url  string `yaml:"url"`
+					URL  string `yaml:"url"`
 				}{
 					{
 						Name: "Diagnostic Settings",
-						Url:  rec.LearnMoreUrl,
+						URL:  rec.LearnMoreURL,
 					},
 				},
 				Source: "AZQR",
@@ -329,16 +328,15 @@ func GetRecommendations() map[string]map[string]models.GraphRecommendation {
 }
 
 // Init - Initializes the DiagnosticSettingsScanner
-func (d *DiagnosticSettingsScanner) Init(ctx context.Context, cred azcore.TokenCredential, scanCtx *models.ScanParams) error {
-	d.ctx = ctx
+func (d *DiagnosticSettingsScanner) Init(cred azcore.TokenCredential, scanCtx *models.ScanParams) error {
 	d.scanContext = scanCtx
 	// Create HTTP client with built-in retry logic, authentication, and throttling
-	d.httpClient = az.NewHttpClient(cred, az.DefaultHttpClientOptions(60*time.Second))
+	d.httpClient = az.NewHTTPClient(cred, az.DefaultHTTPClientOptions(60*time.Second))
 	return nil
 }
 
 // ListResourcesWithDiagnosticSettings returns a map of resource IDs that have diagnostic settings enabled
-func (d *DiagnosticSettingsScanner) ListResourcesWithDiagnosticSettings(resources []*models.Resource) (map[string]bool, error) {
+func (d *DiagnosticSettingsScanner) ListResourcesWithDiagnosticSettings(ctx context.Context, resources []*models.Resource) (map[string]bool, error) {
 	res := map[string]bool{}
 
 	// Filter resources to only include those that support diagnostic settings
@@ -368,7 +366,7 @@ func (d *DiagnosticSettingsScanner) ListResourcesWithDiagnosticSettings(resource
 
 	log.Debug().Msgf("Number of diagnostic setting batches: %d", batches)
 	jobs := make(chan []*string, batches)
-	ch := make(chan map[string]bool, batches)
+	ch := make(chan diagnosticBatchResult, batches)
 	var wg sync.WaitGroup
 
 	// Use 30 workers to balance throughput with ARM API rate limits
@@ -378,8 +376,8 @@ func (d *DiagnosticSettingsScanner) ListResourcesWithDiagnosticSettings(resource
 	if batches < numWorkers {
 		numWorkers = batches
 	}
-	for w := 0; w < numWorkers; w++ {
-		go d.worker(jobs, ch, &wg)
+	for range numWorkers {
+		go d.worker(ctx, jobs, ch, &wg)
 	}
 	wg.Add(batches)
 
@@ -397,58 +395,76 @@ func (d *DiagnosticSettingsScanner) ListResourcesWithDiagnosticSettings(resource
 	close(jobs)
 	wg.Wait()
 
-	for i := 0; i < batches; i++ {
-		for k, v := range <-ch {
+	var firstErr error
+	for range batches {
+		batch := <-ch
+		if batch.err != nil && firstErr == nil {
+			firstErr = batch.err
+		}
+		for k, v := range batch.ids {
 			res[k] = v
 		}
+	}
+	if firstErr != nil {
+		return nil, firstErr
 	}
 
 	return res, nil
 }
 
-func (d *DiagnosticSettingsScanner) worker(jobs <-chan []*string, results chan<- map[string]bool, wg *sync.WaitGroup) {
-	for ids := range jobs {
-		// doRequest now includes built-in retry logic via HttpClient
-		resp, err := d.doRequest(d.ctx, ids)
-		if err != nil {
-			log.Fatal().Err(err).Msg("Failed to get diagnostic settings")
-		}
-		asyncRes := map[string]bool{}
-		for _, response := range resp.Responses {
-			if response.HttpStatusCode == http.StatusOK {
-				var diagnosticSettings struct {
-					Value []*armmonitor.ServiceDiagnosticSettingsResource `json:"value"`
-				}
-				if err := json.Unmarshal(response.Content, &diagnosticSettings); err != nil {
-					log.Fatal().Err(err).Msg("Failed to unmarshal diagnostic settings response")
-					continue
-				}
+// diagnosticBatchResult is one worker's outcome for a batch of resources.
+type diagnosticBatchResult struct {
+	ids map[string]bool
+	err error
+}
 
-				for _, diagnosticSetting := range diagnosticSettings.Value {
-					id := parseResourceId(diagnosticSetting.ID)
-					asyncRes[id] = true
-				}
-			}
-		}
-		results <- asyncRes
+func (d *DiagnosticSettingsScanner) worker(ctx context.Context, jobs <-chan []*string, results chan<- diagnosticBatchResult, wg *sync.WaitGroup) {
+	for ids := range jobs {
+		results <- d.scanBatch(ctx, ids)
 		wg.Done()
 	}
 }
 
+func (d *DiagnosticSettingsScanner) scanBatch(ctx context.Context, ids []*string) diagnosticBatchResult {
+	// doRequest now includes built-in retry logic via HTTPClient
+	resp, err := d.doRequest(ctx, ids)
+	if err != nil {
+		return diagnosticBatchResult{err: fmt.Errorf("failed to get diagnostic settings: %w", err)}
+	}
+	asyncRes := map[string]bool{}
+	for _, response := range resp.Responses {
+		if response.HTTPStatusCode == http.StatusOK {
+			var diagnosticSettings struct {
+				Value []*armmonitor.ServiceDiagnosticSettingsResource `json:"value"`
+			}
+			if err := json.Unmarshal(response.Content, &diagnosticSettings); err != nil {
+				return diagnosticBatchResult{err: fmt.Errorf("failed to unmarshal diagnostic settings response: %w", err)}
+			}
+
+			for _, diagnosticSetting := range diagnosticSettings.Value {
+				if id, ok := parseResourceID(diagnosticSetting.ID); ok {
+					asyncRes[id] = true
+				}
+			}
+		}
+	}
+	return diagnosticBatchResult{ids: asyncRes}
+}
+
 // doRequest performs a batch request to retrieve diagnostic settings using the HTTP client with built-in retry logic.
-func (d *DiagnosticSettingsScanner) doRequest(ctx context.Context, resourceIds []*string) (*ArmBatchResponse, error) {
+func (d *DiagnosticSettingsScanner) doRequest(ctx context.Context, resourceIDs []*string) (*ArmBatchResponse, error) {
 	// Build the batch endpoint URL
 	resourceManagerEndpoint := az.GetResourceManagerEndpoint()
-	batchURL := fmt.Sprintf("%s/batch?api-version=2020-06-01", resourceManagerEndpoint)
+	batchURL := resourceManagerEndpoint + "/batch?api-version=2020-06-01"
 
 	// Prepare the batch request payload
 	batch := ArmBatchRequest{
 		Requests: []ArmBatchRequestItem{},
 	}
-	for _, resourceId := range resourceIds {
+	for _, resourceID := range resourceIDs {
 		batch.Requests = append(batch.Requests, ArmBatchRequestItem{
-			HttpMethod:  http.MethodGet,
-			RelativeUrl: *resourceId + "/providers/microsoft.insights/diagnosticSettings?api-version=2021-05-01-preview",
+			HTTPMethod:  http.MethodGet,
+			RelativeURL: *resourceID + "/providers/microsoft.insights/diagnosticSettings?api-version=2021-05-01-preview",
 		})
 	}
 
@@ -463,7 +479,7 @@ func (d *DiagnosticSettingsScanner) doRequest(ctx context.Context, resourceIds [
 		Reader: bytes.NewReader(bodyBytes),
 	}
 
-	// Send POST request using HttpClient (handles auth, throttling, and retries)
+	// Send POST request using HTTPClient (handles auth, throttling, and retries)
 	resp, err := d.httpClient.DoPostStream(ctx, batchURL, readSeekCloser)
 	if err != nil {
 		return nil, fmt.Errorf("batch request failed: %w", err)
@@ -493,10 +509,18 @@ func (d *DiagnosticSettingsScanner) doRequest(ctx context.Context, resourceIds [
 	return &result, nil
 }
 
-func parseResourceId(diagnosticSettingID *string) string {
+// parseResourceID returns the lowercased parent resource ID of a diagnostic setting ID.
+// It returns false when the ID is nil or not a diagnostic setting ID.
+func parseResourceID(diagnosticSettingID *string) (string, bool) {
+	if diagnosticSettingID == nil {
+		return "", false
+	}
 	id := *diagnosticSettingID
 	i := strings.Index(id, "/providers/microsoft.insights/diagnosticSettings/")
-	return strings.ToLower(id[:i])
+	if i < 0 {
+		return "", false
+	}
+	return strings.ToLower(id[:i]), true
 }
 
 // bytesReadSeekCloser wraps a bytes.Reader to implement io.ReadSeekCloser
@@ -511,33 +535,38 @@ func (b *bytesReadSeekCloser) Close() error {
 }
 
 type (
+	// ArmBatchRequest is the body of an ARM batch request.
 	ArmBatchRequest struct {
 		Requests []ArmBatchRequestItem `json:"requests"`
 	}
 
+	// ArmBatchRequestItem is a single request of an ARM batch.
 	ArmBatchRequestItem struct {
-		HttpMethod  string `json:"httpMethod"`
-		RelativeUrl string `json:"relativeUrl"`
+		HTTPMethod  string `json:"httpMethod"`
+		RelativeURL string `json:"relativeUrl"`
 	}
 
+	// ArmBatchResponse is the body of an ARM batch response.
 	ArmBatchResponse struct {
 		Responses []ArmBatchResponseItem `json:"responses"`
 	}
 
+	// ArmBatchResponseItem is the response to a single request of an ARM batch.
 	ArmBatchResponseItem struct {
-		HttpStatusCode int             `json:"httpStatusCode"` // HTTP status code of the response
+		HTTPStatusCode int             `json:"httpStatusCode"` // HTTP status code of the response
 		Content        json.RawMessage `json:"content"`        // raw JSON; decoded directly into typed struct
 	}
 )
 
-func (d *DiagnosticSettingsScanner) Scan(resources []*models.Resource) []*models.GraphResult {
+// Scan returns a result for each resource that supports diagnostic settings but has none configured.
+func (d *DiagnosticSettingsScanner) Scan(ctx context.Context, resources []*models.Resource) ([]*models.GraphResult, error) {
 	// Get diagnostic settings status for all resources
-	diagResults, err := d.ListResourcesWithDiagnosticSettings(resources)
+	diagResults, err := d.ListResourcesWithDiagnosticSettings(ctx, resources)
 	if err != nil {
 		if models.ShouldSkipError(err) {
 			diagResults = map[string]bool{}
 		} else {
-			log.Fatal().Err(err).Msg("Failed to list resources with Diagnostic Settings")
+			return nil, fmt.Errorf("failed to list resources with diagnostic settings: %w", err)
 		}
 	}
 
@@ -570,7 +599,7 @@ func (d *DiagnosticSettingsScanner) Scan(resources []*models.Resource) []*models
 			// Extract learn more URL from LearnMoreLink
 			learnURL := ""
 			if len(rec.LearnMoreLink) > 0 {
-				learnURL = rec.LearnMoreLink[0].Url
+				learnURL = rec.LearnMoreLink[0].URL
 			}
 
 			results = append(results, &models.GraphResult{
@@ -592,5 +621,5 @@ func (d *DiagnosticSettingsScanner) Scan(resources []*models.Resource) []*models
 		}
 	}
 
-	return results
+	return results, nil
 }

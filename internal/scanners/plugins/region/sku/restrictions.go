@@ -9,8 +9,8 @@ import (
 	"github.com/Azure/azqr/internal/scanners/plugins/region/types"
 )
 
-// SKURestriction mirrors the ARM restriction shape shared by Compute and Storage SKU responses.
-type SKURestriction struct {
+// Restriction mirrors the ARM restriction shape shared by Compute and Storage SKU responses.
+type Restriction struct {
 	Type            string `json:"type"`
 	ReasonCode      string `json:"reasonCode"`
 	RestrictionInfo struct {
@@ -18,8 +18,8 @@ type SKURestriction struct {
 	} `json:"restrictionInfo"`
 }
 
-// SKUCapability mirrors the ARM capability shape (e.g. "available": "false").
-type SKUCapability struct {
+// Capability mirrors the ARM capability shape (e.g. "available": "false").
+type Capability struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
 }
@@ -32,7 +32,7 @@ type SKUCapability struct {
 //  2. Zone restriction     → ZoneRestricted with blocked zones populated
 //  3. Capability "available=false" → Unavailable
 //  4. Default              → Available
-func CheckStandardRestrictions(restrictions []SKURestriction, capabilities []SKUCapability) types.SKUAvailability {
+func CheckStandardRestrictions(restrictions []Restriction, capabilities []Capability) types.SKUAvailability {
 	for _, r := range restrictions {
 		if !strings.EqualFold(r.Type, "Location") {
 			continue

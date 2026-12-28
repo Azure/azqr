@@ -22,7 +22,7 @@ type mockCredential struct {
 	err   error
 }
 
-func (m *mockCredential) GetToken(ctx context.Context, opts policy.TokenRequestOptions) (azcore.AccessToken, error) {
+func (m *mockCredential) GetToken(_ context.Context, _ policy.TokenRequestOptions) (azcore.AccessToken, error) {
 	if m.err != nil {
 		return azcore.AccessToken{}, m.err
 	}
@@ -32,9 +32,9 @@ func (m *mockCredential) GetToken(ctx context.Context, opts policy.TokenRequestO
 	}, nil
 }
 
-// testHttpClientOptions returns options optimized for fast test execution
-func testHttpClientOptions() *HttpClientOptions {
-	return &HttpClientOptions{
+// testHTTPClientOptions returns options optimized for fast test execution
+func testHTTPClientOptions() *HTTPClientOptions {
+	return &HTTPClientOptions{
 		Timeout:          5 * time.Second,
 		MaxRetries:       1,
 		OperationTimeout: 10 * time.Second, // Enough for test operations
@@ -44,7 +44,7 @@ func testHttpClientOptions() *HttpClientOptions {
 
 func TestDo_Success(t *testing.T) {
 	// Create a test server (TLS required for Azure SDK auth policy)
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"result": "success"}`))
 	}))
@@ -52,9 +52,9 @@ func TestDo_Success(t *testing.T) {
 
 	// Create client with test server's HTTP client (trusts self-signed cert)
 	cred := &mockCredential{token: "test-token"}
-	opts := testHttpClientOptions()
+	opts := testHTTPClientOptions()
 	opts.Transport = server.Client()
-	client := NewHttpClient(cred, opts)
+	client := NewHTTPClient(cred, opts)
 
 	// Execute request
 	body, err := client.Do(context.Background(), server.URL)
@@ -84,9 +84,9 @@ func TestDo_WithAuth(t *testing.T) {
 
 	// Create client with test server's HTTP client (trusts self-signed cert)
 	cred := &mockCredential{token: "test-token"}
-	opts := testHttpClientOptions()
+	opts := testHTTPClientOptions()
 	opts.Transport = server.Client()
-	client := NewHttpClient(cred, opts)
+	client := NewHTTPClient(cred, opts)
 
 	// Execute request with auth (empty string uses default scope)
 	body, err := client.Do(context.Background(), server.URL)
@@ -103,7 +103,7 @@ func TestDo_WithAuth(t *testing.T) {
 
 func TestDo_ResponseError(t *testing.T) {
 	// Create a test server that returns an error (TLS required)
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 		_, _ = w.Write([]byte(`{"error": {"code": "InternalError", "message": "internal server error"}}`))
 	}))
@@ -111,9 +111,9 @@ func TestDo_ResponseError(t *testing.T) {
 
 	// Create client with fast retry options and test server's client
 	cred := &mockCredential{token: "test-token"}
-	opts := testHttpClientOptions()
+	opts := testHTTPClientOptions()
 	opts.Transport = server.Client()
-	client := NewHttpClient(cred, opts)
+	client := NewHTTPClient(cred, opts)
 
 	// Execute request
 	_, err := client.Do(context.Background(), server.URL)
@@ -138,7 +138,7 @@ func TestDo_ResponseError(t *testing.T) {
 
 func TestNewClient(t *testing.T) {
 	cred := &mockCredential{token: "test-token"}
-	client := NewHttpClient(cred, testHttpClientOptions())
+	client := NewHTTPClient(cred, testHTTPClientOptions())
 
 	if client == nil {
 		t.Fatal("Expected client to be created, got nil")
@@ -148,7 +148,7 @@ func TestNewClient(t *testing.T) {
 
 func TestNewClient_NilOptions(t *testing.T) {
 	cred := &mockCredential{token: "test-token"}
-	client := NewHttpClient(cred, nil)
+	client := NewHTTPClient(cred, nil)
 
 	if client == nil {
 		t.Fatal("Expected client to be created with default options, got nil")
@@ -156,7 +156,7 @@ func TestNewClient_NilOptions(t *testing.T) {
 }
 
 func TestDefaultHttpClientOptions(t *testing.T) {
-	opts := DefaultHttpClientOptions(45 * time.Second)
+	opts := DefaultHTTPClientOptions(45 * time.Second)
 
 	if opts.Timeout != 45*time.Second {
 		t.Errorf("Expected timeout 45s, got %v", opts.Timeout)

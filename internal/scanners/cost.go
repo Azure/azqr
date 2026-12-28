@@ -1,8 +1,11 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
+
+// Package scanners contains the Azure service scanners.
 package scanners
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -10,22 +13,21 @@ import (
 	"github.com/Azure/azqr/internal/models"
 	"github.com/Azure/azqr/internal/to"
 	"github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/costmanagement/armcostmanagement"
-	"github.com/rs/zerolog/log"
 )
 
 // CostScanner - Cost scanner
 type CostScanner struct {
 	config     *models.ScannerConfig
-	httpClient *az.HttpClient
+	httpClient *az.HTTPClient
 }
 
 func (s *CostScanner) init(config *models.ScannerConfig) error {
 	s.config = config
-	// Cost Management's query operation has no generated pager, so a raw HttpClient is used
+	// Cost Management's query operation has no generated pager, so a raw HTTPClient is used
 	// instead of a typed armcostmanagement.QueryClient - see az.QueryCostManagementPages.
 	// Transport/ThrottlingPolicy are carried over from config.ClientOptions (when supplied,
 	// e.g. by tests) without mutating the caller's arm.ClientOptions.
-	httpOpts := az.DefaultHttpClientOptions(60 * time.Second)
+	httpOpts := az.DefaultHTTPClientOptions(60 * time.Second)
 	if config.ClientOptions != nil {
 		if config.ClientOptions.Transport != nil {
 			httpOpts.Transport = config.ClientOptions.Transport
@@ -34,12 +36,12 @@ func (s *CostScanner) init(config *models.ScannerConfig) error {
 			httpOpts.ThrottlingPolicy = config.ClientOptions.PerRetryPolicies[0]
 		}
 	}
-	s.httpClient = az.NewHttpClient(config.Cred, httpOpts)
+	s.httpClient = az.NewHTTPClient(config.Cred, httpOpts)
 	return nil
 }
 
 // QueryCosts - Query Costs.
-func (s *CostScanner) QueryCosts() ([]*models.CostResult, error) {
+func (s *CostScanner) QueryCosts(ctx context.Context) ([]*models.CostResult, error) {
 	models.LogSubscriptionScan(s.config.SubscriptionID, "Costs")
 	timeframeType := armcostmanagement.TimeframeTypeCustom
 	etype := armcostmanagement.ExportTypeActualCost
@@ -70,9 +72,9 @@ func (s *CostScanner) QueryCosts() ([]*models.CostResult, error) {
 		},
 	}
 
-	scope := fmt.Sprintf("/subscriptions/%s", s.config.SubscriptionID)
+	scope := "/subscriptions/" + s.config.SubscriptionID
 	result := []*models.CostResult{}
-	err := az.QueryCostManagementPages(s.config.Ctx, s.httpClient, scope, qd, func(properties *armcostmanagement.QueryProperties) error {
+	err := az.QueryCostManagementPages(ctx, s.httpClient, scope, qd, func(properties *armcostmanagement.QueryProperties) error {
 		for _, v := range properties.Rows {
 			result = append(result, &models.CostResult{
 				From:             fromTime,
@@ -92,18 +94,19 @@ func (s *CostScanner) QueryCosts() ([]*models.CostResult, error) {
 	return result, nil
 }
 
-func (s *CostScanner) Scan(config *models.ScannerConfig) []*models.CostResult {
+// Scan returns the cost results for the configured period.
+func (s *CostScanner) Scan(ctx context.Context, config *models.ScannerConfig) ([]*models.CostResult, error) {
 	costResult := []*models.CostResult{}
 	err := s.init(config)
 	if err != nil {
-		log.Fatal().Err(err).Msg("Failed to initialize Cost Scanner")
+		return nil, fmt.Errorf("failed to initialize cost scanner: %w", err)
 	}
-	costs, err := s.QueryCosts()
+	costs, err := s.QueryCosts(ctx)
 	if err != nil && !models.ShouldSkipError(err) {
-		log.Fatal().Err(err).Msg("Failed to query costs")
+		return nil, fmt.Errorf("failed to query costs: %w", err)
 	}
 	costResult = append(costResult, costs...)
-	return costResult
+	return costResult, nil
 }
 
 func costTimeRange(now time.Time) (time.Time, time.Time) {

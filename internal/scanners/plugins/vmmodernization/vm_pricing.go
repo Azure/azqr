@@ -126,7 +126,7 @@ func odataEscape(s string) string {
 // pass (P02-T03/NFR-002), mirroring the region plugin's proven
 // getMeterMetadataFromRetailAPI batch-and-worker-pool pattern. On an exempt
 // cloud, no HTTP call is made and an empty cache is returned (FR-009).
-func collectVMPrices(ctx context.Context, httpClient *az.HttpClient, pairs []skuRegionPair) *vmPriceCache {
+func collectVMPrices(ctx context.Context, httpClient *az.HTTPClient, pairs []skuRegionPair) *vmPriceCache {
 	cache := &vmPriceCache{rows: make(map[skuRegionPair][]vmRetailPriceItem, len(pairs))}
 	if isExemptCloud() || len(pairs) == 0 || httpClient == nil {
 		return cache
@@ -185,7 +185,7 @@ func collectVMPrices(ctx context.Context, httpClient *az.HttpClient, pairs []sku
 // armRegionName on each row. A non-2xx response or decode failure is treated
 // as "no price available" for every pair in this batch rather than aborting
 // the scan (FR-007); the caller's cache simply has no entry for those pairs.
-func fetchVMPriceBatch(ctx context.Context, httpClient *az.HttpClient, batch []skuRegionPair) map[skuRegionPair][]vmRetailPriceItem {
+func fetchVMPriceBatch(ctx context.Context, httpClient *az.HTTPClient, batch []skuRegionPair) map[skuRegionPair][]vmRetailPriceItem {
 	out := make(map[skuRegionPair][]vmRetailPriceItem, len(batch))
 
 	clauses := make([]string, len(batch))

@@ -6,6 +6,8 @@
 package profiling
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"runtime/pprof"
 	"runtime/trace"
@@ -63,7 +65,7 @@ func (p *Profiler) SetMemoryProfile(filename string) {
 }
 
 // WriteMemoryProfile writes the memory profile
-func (p *Profiler) WriteMemoryProfile() error {
+func (p *Profiler) WriteMemoryProfile() (retErr error) {
 	if p.memFile == "" {
 		return nil
 	}
@@ -72,7 +74,11 @@ func (p *Profiler) WriteMemoryProfile() error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() {
+		if cerr := f.Close(); cerr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("failed to close memory profile: %w", cerr))
+		}
+	}()
 
 	if err := pprof.WriteHeapProfile(f); err != nil {
 		return err

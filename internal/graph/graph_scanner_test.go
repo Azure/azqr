@@ -60,12 +60,12 @@ func TestShouldSkipUnsupportedGraphLogicalTableError(t *testing.T) {
 		},
 		{
 			name:     "generic error with unsupported-table message only",
-			err:      errors.New("Table appserviceresources is invalid, unsupported or disallowed."),
+			err:      errors.New("Table appserviceresources is invalid, unsupported or disallowed."), //nolint:revive // mirrors the Azure message
 			expected: false,
 		},
 		{
 			name:     "generic error with logical table message",
-			err:      errors.New("Logical table appserviceresources is invalid, unsupported or disallowed."),
+			err:      errors.New("Logical table appserviceresources is invalid, unsupported or disallowed."), //nolint:revive // mirrors the Azure message
 			expected: true,
 		},
 		{

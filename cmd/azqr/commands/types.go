@@ -19,7 +19,7 @@ var typesCmd = &cobra.Command{
 	Short: "Print all supported azure resource types",
 	Long:  "Print all supported azure resource types",
 	Args:  cobra.NoArgs,
-	Run: func(cmd *cobra.Command, args []string) {
+	Run: func(_ *cobra.Command, _ []string) {
 		st := renderers.SupportedTypes{}
 		output := st.GetAll()
 		fmt.Println(output)

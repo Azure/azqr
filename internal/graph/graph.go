@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+// Package graph runs Azure Resource Graph queries and APRL recommendation scans.
 package graph
 
 import (
@@ -18,14 +19,14 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
-// GraphQueryClient provides methods to query Azure Resource Graph using HTTP client.
-type GraphQueryClient struct {
-	httpClient *az.HttpClient // Azure HTTP client with built-in retry logic
+// QueryClient provides methods to query Azure Resource Graph using HTTP client.
+type QueryClient struct {
+	httpClient *az.HTTPClient // Azure HTTP client with built-in retry logic
 	endpoint   string         // Resource Graph endpoint URL
 }
 
-// GraphResult holds the data returned from a Resource Graph query.
-type GraphResult struct {
+// Result holds the data returned from a Resource Graph query.
+type Result struct {
 	Data []json.RawMessage // Query result rows as raw JSON; each consumer unmarshals into its own typed struct.
 }
 
@@ -88,23 +89,23 @@ type QueryResponse struct {
 }
 
 // NewGraphQuery creates a new GraphQuery using the provided TokenCredential.
-func NewGraphQuery(cred azcore.TokenCredential) *GraphQueryClient {
+func NewGraphQuery(cred azcore.TokenCredential) *QueryClient {
 	// Create Azure HTTP client with built-in retry and throttling
-	httpClient := az.NewHttpClient(cred, az.DefaultHttpClientOptions(120*time.Second))
+	httpClient := az.NewHTTPClient(cred, az.DefaultHTTPClientOptions(120*time.Second))
 
 	resourceManagerEndpoint := az.GetResourceManagerEndpoint()
 
-	return &GraphQueryClient{
+	return &QueryClient{
 		httpClient: httpClient,
-		endpoint:   fmt.Sprintf("%s/providers/Microsoft.ResourceGraph/resources?api-version=2024-04-01", resourceManagerEndpoint),
+		endpoint:   resourceManagerEndpoint + "/providers/Microsoft.ResourceGraph/resources?api-version=2024-04-01",
 	}
 }
 
 // Query executes a Resource Graph query for the given subscriptions and query string.
 // It handles batching and pagination. Pass a QueryOptions value to enable optional
 // features such as management-group scope (needed only for PolicyResources queries).
-func (q *GraphQueryClient) Query(ctx context.Context, query string, subscriptions map[string]string, opts ...QueryOptions) (*GraphResult, error) {
-	result := GraphResult{
+func (q *QueryClient) Query(ctx context.Context, query string, subscriptions map[string]string, opts ...QueryOptions) (*Result, error) {
+	result := Result{
 		Data: make([]json.RawMessage, 0, 5000),
 	}
 
@@ -154,7 +155,7 @@ func (q *GraphQueryClient) Query(ctx context.Context, query string, subscription
 }
 
 // doRequest sends the HTTP request to the Resource Graph API and returns the response.
-func (q *GraphQueryClient) doRequest(ctx context.Context, request QueryRequest) (*QueryResponse, error) {
+func (q *QueryClient) doRequest(ctx context.Context, request QueryRequest) (*QueryResponse, error) {
 	// Serialize request to JSON
 	body, err := json.Marshal(request)
 	if err != nil {
@@ -166,7 +167,7 @@ func (q *GraphQueryClient) doRequest(ctx context.Context, request QueryRequest) 
 		Reader: bytes.NewReader(body),
 	}
 
-	// Send POST request using HttpClient (handles retries and throttling automatically)
+	// Send POST request using HTTPClient (handles retries and throttling automatically)
 	resp, err := q.httpClient.DoPostStream(ctx, q.endpoint, readSeekCloser)
 	if err != nil {
 		return nil, err

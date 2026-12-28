@@ -210,7 +210,7 @@ func TestBuildSKUAvailabilitySheet_EndToEnd(t *testing.T) {
 			`{"name":"Standard_E4s_v5","resourceType":"virtualMachines","family":"standardESv5Family","capabilities":[{"name":"vCPUs","value":"4"}],` +
 			`"restrictions":[{"type":"Location","reasonCode":"NotAvailableForSubscription"}]}]}`))
 	})
-	withQuotaFetcher(t, func(subscriptionID, region string) ([]quota.UsageEntry, error) {
+	withQuotaFetcher(t, func(subscriptionID, _ string) ([]quota.UsageEntry, error) {
 		if subscriptionID == "sub-bad" {
 			return nil, errors.New("quota failure")
 		}

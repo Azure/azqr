@@ -4,6 +4,8 @@
 package pipeline
 
 import (
+	"context"
+
 	"github.com/Azure/azqr/internal/models"
 	"github.com/Azure/azqr/internal/scanners"
 	"github.com/rs/zerolog/log"
@@ -14,24 +16,27 @@ type DiagnosticsScanStage struct {
 	*BaseStage
 }
 
+// NewDiagnosticsScanStage creates the diagnostic settings scan stage.
 func NewDiagnosticsScanStage() *DiagnosticsScanStage {
 	return &DiagnosticsScanStage{
 		BaseStage: NewBaseStage("Diagnostics Settings Scan", false),
 	}
 }
 
-func (s *DiagnosticsScanStage) Skip(ctx *ScanContext) bool {
-	return !ctx.Params.Stages.IsStageEnabled(models.StageNameDiagnostics)
+// Skip reports whether the diagnostic settings scan stage is disabled for this scan.
+func (s *DiagnosticsScanStage) Skip(sc *ScanContext) bool {
+	return !sc.Params.Stages.IsStageEnabled(models.StageNameDiagnostics)
 }
 
-func (s *DiagnosticsScanStage) Execute(ctx *ScanContext) error {
+// Execute runs the diagnostic settings scan stage.
+func (s *DiagnosticsScanStage) Execute(ctx context.Context, sc *ScanContext) error {
 	log.Debug().
-		Int("resources_count", len(ctx.ReportData.Resources)).
+		Int("resources_count", len(sc.ReportData.Resources)).
 		Msg("Diagnostics Stage ENTRY - starting execution")
 
 	// Initialize diagnostic settings scanner
 	diagnosticsScanner := scanners.DiagnosticSettingsScanner{}
-	err := diagnosticsScanner.Init(ctx.Ctx, ctx.Cred, ctx.Params)
+	err := diagnosticsScanner.Init(sc.Cred, sc.Params)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to initialize diagnostic settings scanner")
 		return err
@@ -43,11 +48,11 @@ func (s *DiagnosticsScanStage) Execute(ctx *ScanContext) error {
 	for resourceType, recs := range recommendations {
 		for _, rec := range recs {
 			// Add GraphRecommendation to report
-			if ctx.ReportData.Recommendations[resourceType] == nil {
-				ctx.ReportData.Recommendations[resourceType] = make(map[string]*models.GraphRecommendation)
+			if sc.ReportData.Recommendations[resourceType] == nil {
+				sc.ReportData.Recommendations[resourceType] = make(map[string]*models.GraphRecommendation)
 			}
 
-			ctx.ReportData.Recommendations[resourceType][rec.RecommendationID] = &rec
+			sc.ReportData.Recommendations[resourceType][rec.RecommendationID] = &rec
 			recommendationCount++
 		}
 	}
@@ -57,12 +62,15 @@ func (s *DiagnosticsScanStage) Execute(ctx *ScanContext) error {
 		Msg("Diagnostics recommendations collected")
 
 	// Execute diagnostic settings scan to find resources without diagnostic settings
-	diagResults := diagnosticsScanner.Scan(ctx.ReportData.Resources)
-	ctx.ReportData.Graph = append(ctx.ReportData.Graph, diagResults...)
+	diagResults, err := diagnosticsScanner.Scan(ctx, sc.ReportData.Resources)
+	if err != nil {
+		return err
+	}
+	sc.ReportData.Graph = append(sc.ReportData.Graph, diagResults...)
 
 	log.Debug().
 		Int("diagnostic_graph_results", len(diagResults)).
-		Int("total_graph_results", len(ctx.ReportData.Graph)).
+		Int("total_graph_results", len(sc.ReportData.Graph)).
 		Msg("Diagnostics scan completed")
 
 	return nil

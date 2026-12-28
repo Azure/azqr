@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+// Package servicehealth implements the service health plugin.
 package servicehealth
 
 import (
@@ -17,16 +18,16 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
-// ServiceHealthScanner is an internal plugin that analyzes service health events
-type ServiceHealthScanner struct{}
+// Scanner is an internal plugin that analyzes service health events
+type Scanner struct{}
 
 // NewServiceHealthScanner creates a new service health scanner
-func NewServiceHealthScanner() *ServiceHealthScanner {
-	return &ServiceHealthScanner{}
+func NewServiceHealthScanner() *Scanner {
+	return &Scanner{}
 }
 
 // GetMetadata returns plugin metadata
-func (s *ServiceHealthScanner) GetMetadata() plugins.PluginMetadata {
+func (s *Scanner) GetMetadata() plugins.PluginMetadata {
 	return plugins.PluginMetadata{
 		Name:        "service-health",
 		Version:     "0.1.0",
@@ -77,7 +78,7 @@ type serviceEventFreeTimeRow struct {
 }
 
 // Scan executes the plugin and returns table data
-func (s *ServiceHealthScanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscriptions map[string]string, params *models.ScanParams) ([]plugins.ExternalPluginOutput, error) {
+func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscriptions map[string]string, params *models.ScanParams) ([]plugins.ExternalPluginOutput, error) {
 	log.Info().Msg("Scanning service health event-free time across subscriptions")
 
 	graphClient := graph.NewGraphQuery(cred)
@@ -136,8 +137,8 @@ func (s *ServiceHealthScanner) Scan(ctx context.Context, cred azcore.TokenCreden
 			row.TargetRegion,
 			row.TargetResourceType,
 			fmt.Sprintf("%.2f%%", row.PercentageOfTimeWithoutEvents),
-			fmt.Sprintf("%d", row.Events),
-			fmt.Sprintf("%d", row.AffectedResources),
+			strconv.FormatInt(row.Events, 10),
+			strconv.FormatInt(row.AffectedResources, 10),
 		})
 	}
 
@@ -148,7 +149,7 @@ func (s *ServiceHealthScanner) Scan(ctx context.Context, cred azcore.TokenCreden
 }
 
 // buildByServiceTable converts the by-service query result into a table with headers.
-func buildByServiceTable(result *graph.GraphResult) [][]string {
+func buildByServiceTable(result *graph.Result) [][]string {
 	table := [][]string{{"Subscription ID", "Impacted Service", "Region", "Event-Free %", "Events Count", "Impact Hours"}}
 	if result == nil || result.Data == nil {
 		return table

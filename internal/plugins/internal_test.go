@@ -105,7 +105,6 @@ func TestCreatePluginCommand(t *testing.T) {
 		"xlsx",
 		"json",
 		"csv",
-		"stdout",
 		"output-name",
 		"mask",
 		"filters",
@@ -113,4 +112,17 @@ func TestCreatePluginCommand(t *testing.T) {
 	for _, f := range standardFlags {
 		assert.NotNilf(t, cmd.Flags().Lookup(f), "expected flag %q to be registered", f)
 	}
+}
+
+func TestRegisterInternalPluginPanicsOnDuplicate(t *testing.T) {
+	const name = "test-internal-duplicate"
+	scanner := &mockInternalScanner{metadata: PluginMetadata{Name: name, Type: PluginTypeInternal}}
+	RegisterInternalPlugin(name, scanner)
+
+	defer func() {
+		if recover() == nil {
+			t.Fatal("expected a panic when registering the same plugin twice")
+		}
+	}()
+	RegisterInternalPlugin(name, scanner)
 }

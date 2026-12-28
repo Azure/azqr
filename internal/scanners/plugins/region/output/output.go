@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+// Package output builds the result sheets of the region selector plugin.
 package output
 
 import (
@@ -60,51 +61,9 @@ func BuildSvcAvailSheets(allResults []types.RegionComparison, inventory *types.R
 	sheets := make([]plugins.ExternalPluginOutput, 0, len(targetRegions))
 
 	for _, targetRegion := range targetRegions {
-		// Aggregate missing, restricted, and zone-restricted resource types/SKUs across all comparisons to this target
-		missingTypeSet := map[string]bool{}
-		missingSKUSet := map[string]bool{}
-		unknownTypeSet := map[string]bool{}
-		offeredSKUSet := map[string]bool{}
-		unknownSKUSet := map[string]bool{}
-		zoneRestrictedSKUSet := map[string]bool{}
-		for _, comp := range allResults {
-			if comp.TargetRegion != targetRegion {
-				continue
-			}
-			for _, t := range comp.MissingResourceTypes {
-				missingTypeSet[strings.ToLower(t)] = true
-			}
-			for _, s := range comp.OfferedSKUs {
-				offeredSKUSet[strings.ToLower(s)] = true
-			}
-			for _, t := range comp.UnknownResourceTypes {
-				unknownTypeSet[strings.ToLower(t)] = true
-			}
-			for _, s := range comp.MissingSKUs {
-				// Failed lookups are recorded as "type:sku (unknown)".
-				if key, isUnknown := strings.CutSuffix(s, " (unknown)"); isUnknown {
-					unknownSKUSet[strings.ToLower(key)] = true
-					continue
-				}
-				missingSKUSet[strings.ToLower(s)] = true
-			}
-			for _, s := range comp.ZoneRestrictedSKUs {
-				// ZoneRestrictedSKUs entries may include zone detail, e.g.
-				// "microsoft.compute/virtualmachines:Standard_D4s_v3 (zones blocked: 1,2)".
-				// Strip the zone detail for set-membership checks.
-				key := strings.ToLower(strings.SplitN(s, " (zones", 2)[0])
-				zoneRestrictedSKUSet[key] = true
-			}
-		}
+		avail := collectTargetAvailability(allResults, targetRegion)
 
-		// A SKU that any subscription lists is offered in the region; absence or failed lookups
-		// in other subscriptions must not outvote it.
-		for k := range offeredSKUSet {
-			delete(missingSKUSet, k)
-			delete(unknownSKUSet, k)
-		}
-
-		header := []string{
+		rows := [][]string{{
 			"ResourceType",
 			"ResourceCount",
 			"ImplementedRegions",
@@ -113,8 +72,7 @@ func BuildSvcAvailSheets(allResults []types.RegionComparison, inventory *types.R
 			"SKU available",
 			"SKU zone-restricted",
 			"Service available",
-		}
-		rows := [][]string{header}
+		}}
 
 		// Sort resource types for deterministic output
 		sortedTypes := make([]string, 0, len(inventory.ResourceTypes))
@@ -124,103 +82,142 @@ func BuildSvcAvailSheets(allResults []types.RegionComparison, inventory *types.R
 		sort.Strings(sortedTypes)
 
 		for _, rt := range sortedTypes {
-			count := inventory.ResourceTypes[rt]
-
-			serviceAvail := "Available"
-			if missingTypeSet[strings.ToLower(rt)] {
-				serviceAvail = "Not available"
-			} else if unknownTypeSet[strings.ToLower(rt)] {
-				serviceAvail = "Unknown"
-			}
-
-			implRegions := implRegionsByType[strings.ToLower(rt)]
-			implRegionsStr := strings.Join(implRegions, ", ")
-
-			skus := inventory.SKUsByType[rt]
-			skuCount := len(skus)
-
-			if skuCount == 0 {
-				rows = append(rows, []string{
-					rt,
-					strconv.Itoa(count),
-					implRegionsStr,
-					"0",
-					"N/A",
-					"N/A",
-					"N/A",
-					serviceAvail,
-				})
-				continue
-			}
-
-			// One row per resource type; only affected SKUs are shown in the SKU column.
-			skuNames := make([]string, 0, skuCount)
-			for s := range skus {
-				skuNames = append(skuNames, s)
-			}
-			sort.Strings(skuNames)
-
-			missingSKUNames := make([]string, 0)
-			for _, skuName := range skuNames {
-				if missingSKUSet[strings.ToLower(rt+":"+skuName)] {
-					missingSKUNames = append(missingSKUNames, skuName)
-				}
-			}
-
-			unknownSKUNames := make([]string, 0)
-			for _, skuName := range skuNames {
-				if unknownSKUSet[strings.ToLower(rt+":"+skuName)] && !missingSKUSet[strings.ToLower(rt+":"+skuName)] {
-					unknownSKUNames = append(unknownSKUNames, skuName)
-				}
-			}
-
-			zoneRestrictedSKUNames := make([]string, 0)
-			for _, skuName := range skuNames {
-				if zoneRestrictedSKUSet[strings.ToLower(rt+":"+skuName)] {
-					zoneRestrictedSKUNames = append(zoneRestrictedSKUNames, skuName)
-				}
-			}
-
-			allSKUsAvail := "Available"
-			skuDisplay := strings.Join(skuNames, ", ")
-			var zoneRestrictedDisplay string
-			if sku.Get(rt) == nil {
-				// No SKU availability API configured — cannot determine SKU status.
-				allSKUsAvail = "N/A"
-				zoneRestrictedDisplay = "N/A"
-			} else {
-				if len(missingSKUNames) > 0 {
-					allSKUsAvail = "Not available"
-					skuDisplay = strings.Join(missingSKUNames, ", ")
-				} else if len(unknownSKUNames) > 0 {
-					allSKUsAvail = "Unknown"
-					skuDisplay = strings.Join(unknownSKUNames, ", ")
-				}
-				if len(zoneRestrictedSKUNames) > 0 {
-					zoneRestrictedDisplay = strings.Join(zoneRestrictedSKUNames, ", ")
-				}
-			}
-
-			rows = append(rows, []string{
-				rt,
-				strconv.Itoa(count),
-				implRegionsStr,
-				strconv.Itoa(skuCount),
-				skuDisplay,
-				allSKUsAvail,
-				zoneRestrictedDisplay,
-				serviceAvail,
-			})
+			rows = append(rows, buildSvcAvailRow(rt, inventory, implRegionsByType, avail))
 		}
 
 		sheets = append(sheets, plugins.ExternalPluginOutput{
 			SheetName:   safeSheetName("Svc Avail " + targetRegion),
-			Description: fmt.Sprintf("Service and SKU availability for target region: %s", targetRegion),
+			Description: "Service and SKU availability for target region: " + targetRegion,
 			Table:       rows,
 		})
 	}
 
 	return sheets
+}
+
+// targetAvailability aggregates availability findings across all comparisons to one target region.
+type targetAvailability struct {
+	missingType    map[string]bool
+	missingSKU     map[string]bool
+	unknownType    map[string]bool
+	unknownSKU     map[string]bool
+	zoneRestricted map[string]bool
+}
+
+// collectTargetAvailability aggregates missing, restricted, and zone-restricted resource types/SKUs
+// across all comparisons to targetRegion.
+func collectTargetAvailability(allResults []types.RegionComparison, targetRegion string) targetAvailability {
+	avail := targetAvailability{
+		missingType:    map[string]bool{},
+		missingSKU:     map[string]bool{},
+		unknownType:    map[string]bool{},
+		unknownSKU:     map[string]bool{},
+		zoneRestricted: map[string]bool{},
+	}
+	offeredSKUSet := map[string]bool{}
+	for _, comp := range allResults {
+		if comp.TargetRegion != targetRegion {
+			continue
+		}
+		for _, t := range comp.MissingResourceTypes {
+			avail.missingType[strings.ToLower(t)] = true
+		}
+		for _, s := range comp.OfferedSKUs {
+			offeredSKUSet[strings.ToLower(s)] = true
+		}
+		for _, t := range comp.UnknownResourceTypes {
+			avail.unknownType[strings.ToLower(t)] = true
+		}
+		for _, s := range comp.MissingSKUs {
+			// Failed lookups are recorded as "type:sku (unknown)".
+			if key, isUnknown := strings.CutSuffix(s, " (unknown)"); isUnknown {
+				avail.unknownSKU[strings.ToLower(key)] = true
+				continue
+			}
+			avail.missingSKU[strings.ToLower(s)] = true
+		}
+		for _, s := range comp.ZoneRestrictedSKUs {
+			// ZoneRestrictedSKUs entries may include zone detail, e.g.
+			// "microsoft.compute/virtualmachines:Standard_D4s_v3 (zones blocked: 1,2)".
+			// Strip the zone detail for set-membership checks.
+			key := strings.ToLower(strings.SplitN(s, " (zones", 2)[0])
+			avail.zoneRestricted[key] = true
+		}
+	}
+
+	// A SKU that any subscription lists is offered in the region; absence or failed lookups
+	// in other subscriptions must not outvote it.
+	for k := range offeredSKUSet {
+		delete(avail.missingSKU, k)
+		delete(avail.unknownSKU, k)
+	}
+	return avail
+}
+
+// buildSvcAvailRow builds the availability row for one resource type.
+func buildSvcAvailRow(rt string, inventory *types.ResourceInventory, implRegionsByType map[string][]string, avail targetAvailability) []string {
+	count := inventory.ResourceTypes[rt]
+
+	serviceAvail := "Available"
+	if avail.missingType[strings.ToLower(rt)] {
+		serviceAvail = "Not available"
+	} else if avail.unknownType[strings.ToLower(rt)] {
+		serviceAvail = "Unknown"
+	}
+
+	implRegionsStr := strings.Join(implRegionsByType[strings.ToLower(rt)], ", ")
+
+	skuSet := inventory.SKUsByType[rt]
+	skuCount := len(skuSet)
+
+	if skuCount == 0 {
+		return []string{rt, strconv.Itoa(count), implRegionsStr, "0", "N/A", "N/A", "N/A", serviceAvail}
+	}
+
+	// One row per resource type; only affected SKUs are shown in the SKU column.
+	skuNames := make([]string, 0, skuCount)
+	for s := range skuSet {
+		skuNames = append(skuNames, s)
+	}
+	sort.Strings(skuNames)
+
+	missingSKUNames := make([]string, 0)
+	unknownSKUNames := make([]string, 0)
+	zoneRestrictedSKUNames := make([]string, 0)
+	for _, skuName := range skuNames {
+		key := strings.ToLower(rt + ":" + skuName)
+		if avail.missingSKU[key] {
+			missingSKUNames = append(missingSKUNames, skuName)
+		}
+		if avail.unknownSKU[key] && !avail.missingSKU[key] {
+			unknownSKUNames = append(unknownSKUNames, skuName)
+		}
+		if avail.zoneRestricted[key] {
+			zoneRestrictedSKUNames = append(zoneRestrictedSKUNames, skuName)
+		}
+	}
+
+	allSKUsAvail := "Available"
+	skuDisplay := strings.Join(skuNames, ", ")
+	var zoneRestrictedDisplay string
+	if sku.Get(rt) == nil {
+		// No SKU availability API configured — cannot determine SKU status.
+		allSKUsAvail = "N/A"
+		zoneRestrictedDisplay = "N/A"
+	} else {
+		if len(missingSKUNames) > 0 {
+			allSKUsAvail = "Not available"
+			skuDisplay = strings.Join(missingSKUNames, ", ")
+		} else if len(unknownSKUNames) > 0 {
+			allSKUsAvail = "Unknown"
+			skuDisplay = strings.Join(unknownSKUNames, ", ")
+		}
+		if len(zoneRestrictedSKUNames) > 0 {
+			zoneRestrictedDisplay = strings.Join(zoneRestrictedSKUNames, ", ")
+		}
+	}
+
+	return []string{rt, strconv.Itoa(count), implRegionsStr, strconv.Itoa(skuCount), skuDisplay, allSKUsAvail, zoneRestrictedDisplay, serviceAvail}
 }
 
 // BuildCostComparisonSheet generates a single ExternalPluginOutput with per-meter retail pricing
@@ -246,27 +243,7 @@ func BuildCostComparisonSheet(costData *types.CostComparisonData) *plugins.Exter
 	}
 	sort.Strings(regions)
 
-	// Build a lookup: meterID → (ServiceName, ProductName) from PriceItems
-	type meterMeta struct {
-		serviceName string
-		productName string
-	}
-	metaMap := map[string]meterMeta{}
-	for _, item := range costData.PriceItems {
-		for _, meter := range costData.MeterInputs {
-			if meter.MeterName == item.MeterName &&
-				meter.ProductID == item.ProductID &&
-				meter.SkuName == item.SkuName {
-				if _, exists := metaMap[meter.MeterID]; !exists {
-					metaMap[meter.MeterID] = meterMeta{
-						serviceName: item.ServiceName,
-						productName: item.ProductName,
-					}
-				}
-				break
-			}
-		}
-	}
+	metaMap := buildMeterMeta(costData)
 
 	// Build header: fixed columns + one RetailPrice column per region
 	header := []string{"MeterId", "ServiceName", "MeterName", "ProductName", "SKUName"}
@@ -311,6 +288,32 @@ func BuildCostComparisonSheet(costData *types.CostComparisonData) *plugins.Exter
 	}
 }
 
+type meterMeta struct {
+	serviceName string
+	productName string
+}
+
+// buildMeterMeta builds a lookup: meterID → (ServiceName, ProductName) from PriceItems.
+func buildMeterMeta(costData *types.CostComparisonData) map[string]meterMeta {
+	metaMap := map[string]meterMeta{}
+	for _, item := range costData.PriceItems {
+		for _, meter := range costData.MeterInputs {
+			if meter.MeterName == item.MeterName &&
+				meter.ProductID == item.ProductID &&
+				meter.SkuName == item.SkuName {
+				if _, exists := metaMap[meter.MeterID]; !exists {
+					metaMap[meter.MeterID] = meterMeta{
+						serviceName: item.ServiceName,
+						productName: item.ProductName,
+					}
+				}
+				break
+			}
+		}
+	}
+	return metaMap
+}
+
 // BuildInventorySheet converts a resource list into an Inventory ExternalPluginOutput
 // using the same column layout as the main scan's inventory.csv.
 // When the main scan has already written an "Inventory" sheet to the workbook,
@@ -344,7 +347,7 @@ func BuildInventorySheet(resources []*models.Resource, mask bool) plugins.Extern
 	}
 }
 
-// BuildCRGSheetFromReservations converts crg.ReservationEntry values to the Excel sheet format.
+// BuildCRGSheetFromRows converts crg.ReservationEntry values to the Excel sheet format.
 // Accepts interface{} fields to avoid a direct import of the crg package from the excel package.
 // Callers pass (subscriptionName, location, rg, crgName, reservationName, sku, reserved, allocated, available, status).
 func BuildCRGSheetFromRows(rows [][]string) *plugins.ExternalPluginOutput {

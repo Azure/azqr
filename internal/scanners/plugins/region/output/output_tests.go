@@ -8,6 +8,7 @@ import (
 	"testing"
 )
 
+// TestSafeSheetName tests safeSheetName.
 func TestSafeSheetName(t *testing.T) {
 	tests := []struct {
 		name string
@@ -54,7 +55,8 @@ func TestSafeSheetName(t *testing.T) {
 	}
 }
 
-func TestSafeSheetName_MultiByteRunes(t *testing.T) {
+// TestSafeSheetNameMultiByteRunes tests that safeSheetName truncates by rune count.
+func TestSafeSheetNameMultiByteRunes(t *testing.T) {
 	// 40 multi-byte runes (each 'é' is 2 bytes in UTF-8) must be truncated by
 	// rune count, not byte count, and must not split a rune.
 	in := strings.Repeat("é", 40)

@@ -45,7 +45,7 @@ func (c *Cache) GetSKUAvailability(
 	subscriptionID string,
 	resourceType string,
 	targetRegion string,
-	httpClient *az.HttpClient,
+	httpClient *az.HTTPClient,
 ) (map[string]types.SKUAvailability, error) {
 	resourceType = strings.ToLower(resourceType)
 	targetRegion = types.NormalizeRegionName(targetRegion)

@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -79,7 +80,7 @@ type logicalLocation struct {
 // CreateReport writes a SARIF report with one result per impacted resource.
 func CreateReport(data *renderers.ReportData, version string) error {
 	if data == nil || data.Summary == nil {
-		return fmt.Errorf("SARIF rendering requires a findings summary")
+		return errors.New("SARIF rendering requires a findings summary")
 	}
 
 	// Build rules and an index of which recommendation IDs have impacted resources.

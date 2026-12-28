@@ -130,7 +130,7 @@ func TestExtractGPUCategory(t *testing.T) {
 		{"Standard_NC64as_T4_v3", "C"},
 		{"Standard_NC48ads_A100_v4", "C"},
 		{"Standard_ND96asr_v4", "D"},
-		{"Standard_D4s_v5", ""},  // not N-series
+		{"Standard_D4s_v5", ""}, // not N-series
 		{"Standard_B4ms", ""},
 	}
 	for _, tt := range tests {

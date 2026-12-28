@@ -1,10 +1,12 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+// Package carbon implements the carbon emissions plugin.
 package carbon
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -17,16 +19,16 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
-// EmissionsScanner is an internal plugin that scans carbon emissions
-type EmissionsScanner struct{}
+// Scanner is an internal plugin that scans carbon emissions
+type Scanner struct{}
 
 // NewScanner creates a new carbon emissions scanner
-func NewScanner() *EmissionsScanner {
-	return &EmissionsScanner{}
+func NewScanner() *Scanner {
+	return &Scanner{}
 }
 
 // GetMetadata returns plugin metadata
-func (s *EmissionsScanner) GetMetadata() plugins.PluginMetadata {
+func (s *Scanner) GetMetadata() plugins.PluginMetadata {
 	return plugins.PluginMetadata{
 		Name:        "carbon-emissions",
 		Version:     "1.0.0",
@@ -55,7 +57,7 @@ type aggregatedEmissions struct {
 }
 
 // Scan executes the plugin and returns table data
-func (s *EmissionsScanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscriptions map[string]string, params *models.ScanParams) ([]plugins.ExternalPluginOutput, error) {
+func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscriptions map[string]string, params *models.ScanParams) ([]plugins.ExternalPluginOutput, error) {
 	log.Info().Msg("Scanning carbon emissions across subscriptions")
 
 	// Initialize client options with standard retry and throttling configuration
@@ -122,43 +124,14 @@ func (s *EmissionsScanner) Scan(ctx context.Context, cred azcore.TokenCredential
 		if err != nil {
 			// Carbon API might not be available in all subscriptions
 			log.Info().Err(err).Msgf("Carbon emissions data not available for batch %d-%d", i+1, end)
+			plugins.ReportPartial(ctx, "carbon emissions data unavailable for subscriptions %d-%d: %v", i+1, end, err)
 			continue
 		}
 
 		// Parse the response data
 		if resp.Value != nil {
 			log.Info().Msgf("Received %d carbon emission items in response", len(resp.Value))
-			for _, item := range resp.Value {
-				// Cast to CarbonEmissionItemDetailData
-				if detailData, ok := item.(*armcarbonoptimization.CarbonEmissionItemDetailData); ok {
-					if detailData.ItemName != nil && detailData.LatestMonthEmissions != nil {
-						resourceType := *detailData.ItemName
-
-						// Check if the item should be filtered
-						if params.Filters.Azqr.IsResourceTypeExcluded(resourceType) {
-							continue
-						}
-
-						// Initialize aggregation entry if it doesn't exist
-						if aggregatedResults[resourceType] == nil {
-							aggregatedResults[resourceType] = &aggregatedEmissions{}
-						}
-
-						agg := aggregatedResults[resourceType]
-
-						// Aggregate latest month emissions
-						agg.latestMonth += *detailData.LatestMonthEmissions
-
-						// Add optional fields
-						if detailData.PreviousMonthEmissions != nil {
-							agg.previousMonth += *detailData.PreviousMonthEmissions
-						}
-						if detailData.MonthlyEmissionsChangeValue != nil {
-							agg.monthlyChangeValue += *detailData.MonthlyEmissionsChangeValue
-						}
-					}
-				}
-			}
+			aggregateEmissionItems(resp.Value, params, aggregatedResults)
 		}
 	}
 
@@ -178,6 +151,35 @@ func (s *EmissionsScanner) Scan(ctx context.Context, cred azcore.TokenCredential
 		Description: "Analysis of carbon emissions by Azure resource type for the previous month",
 		Table:       table,
 	}}, nil
+}
+
+// aggregateEmissionItems accumulates emission detail items per resource type into aggregated.
+func aggregateEmissionItems(items []armcarbonoptimization.CarbonEmissionDataClassification, params *models.ScanParams, aggregated map[string]*aggregatedEmissions) {
+	for _, item := range items {
+		detailData, ok := item.(*armcarbonoptimization.CarbonEmissionItemDetailData)
+		if !ok || detailData.ItemName == nil || detailData.LatestMonthEmissions == nil {
+			continue
+		}
+		resourceType := *detailData.ItemName
+
+		// Check if the item should be filtered
+		if params.Filters.Azqr.IsResourceTypeExcluded(resourceType) {
+			continue
+		}
+
+		if aggregated[resourceType] == nil {
+			aggregated[resourceType] = &aggregatedEmissions{}
+		}
+		agg := aggregated[resourceType]
+
+		agg.latestMonth += *detailData.LatestMonthEmissions
+		if detailData.PreviousMonthEmissions != nil {
+			agg.previousMonth += *detailData.PreviousMonthEmissions
+		}
+		if detailData.MonthlyEmissionsChangeValue != nil {
+			agg.monthlyChangeValue += *detailData.MonthlyEmissionsChangeValue
+		}
+	}
 }
 
 // buildEmissionRow formats a single aggregated-emissions entry into a table row.
@@ -218,14 +220,14 @@ func buildEmissionRow(fromTime, toTime time.Time, resourceType string, agg aggre
 
 // getAvailableDateRange queries the Carbon API for the available date range
 // and returns the end date as both fromTime and toTime to get the latest month's data.
-func (s *EmissionsScanner) getAvailableDateRange(ctx context.Context, clientFactory *armcarbonoptimization.ClientFactory) (time.Time, time.Time, error) {
+func (s *Scanner) getAvailableDateRange(ctx context.Context, clientFactory *armcarbonoptimization.ClientFactory) (time.Time, time.Time, error) {
 	resp, err := clientFactory.NewCarbonServiceClient().QueryCarbonEmissionDataAvailableDateRange(ctx, nil)
 	if err != nil {
 		return time.Time{}, time.Time{}, fmt.Errorf("failed to query available date range: %w", err)
 	}
 
 	if resp.EndDate == nil || resp.StartDate == nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("available date range response missing start or end date")
+		return time.Time{}, time.Time{}, errors.New("available date range response missing start or end date")
 	}
 
 	return parseAvailableDateRange(*resp.StartDate, *resp.EndDate)

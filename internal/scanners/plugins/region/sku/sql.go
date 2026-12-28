@@ -69,7 +69,7 @@ var sqlMITierCode = map[string]string{
 }
 
 // fetchSQLCapabilities fetches and unmarshals the SQL capabilities payload for a region.
-func fetchSQLCapabilities(ctx context.Context, subID, region string, client *az.HttpClient) (*sqlCapabilities, error) {
+func fetchSQLCapabilities(ctx context.Context, subID, region string, client *az.HTTPClient) (*sqlCapabilities, error) {
 	url := fmt.Sprintf(
 		"https://management.azure.com/subscriptions/%s/providers/Microsoft.Sql/locations/%s/capabilities?api-version=2021-11-01",
 		subID, region,
@@ -92,9 +92,11 @@ func fetchSQLCapabilities(ctx context.Context, subID, region string, client *az.
 // implemented in Go, causing the endpoint to return 0 SKUs silently.
 type SQLDatabaseProvider struct{}
 
+// ResourceType returns the resource type handled by the provider.
 func (SQLDatabaseProvider) ResourceType() string { return "microsoft.sql/servers/databases" }
 
-func (SQLDatabaseProvider) FetchSKUs(ctx context.Context, subID, region string, client *az.HttpClient) (map[string]types.SKUAvailability, error) {
+// FetchSKUs returns the SQL Database SKU availability in the region.
+func (SQLDatabaseProvider) FetchSKUs(ctx context.Context, subID, region string, client *az.HTTPClient) (map[string]types.SKUAvailability, error) {
 	caps, err := fetchSQLCapabilities(ctx, subID, region, client)
 	if err != nil {
 		return nil, err
@@ -124,9 +126,11 @@ func (SQLDatabaseProvider) FetchSKUs(ctx context.Context, subID, region string, 
 // Previously broken for the same reason as SQLDatabaseProvider.
 type SQLManagedInstanceProvider struct{}
 
+// ResourceType returns the resource type handled by the provider.
 func (SQLManagedInstanceProvider) ResourceType() string { return "microsoft.sql/managedinstances" }
 
-func (SQLManagedInstanceProvider) FetchSKUs(ctx context.Context, subID, region string, client *az.HttpClient) (map[string]types.SKUAvailability, error) {
+// FetchSKUs returns the SQL Managed Instance SKU availability in the region.
+func (SQLManagedInstanceProvider) FetchSKUs(ctx context.Context, subID, region string, client *az.HTTPClient) (map[string]types.SKUAvailability, error) {
 	caps, err := fetchSQLCapabilities(ctx, subID, region, client)
 	if err != nil {
 		return nil, err

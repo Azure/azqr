@@ -31,7 +31,7 @@ var storageSkipList = map[string]bool{
 // counters such as StorageAccounts and any other non-noisy entries returned by
 // the provider, while skipping nested sub-resource totals. The caller should
 // treat a nil return as "no data available".
-func FetchStorageQuota(ctx context.Context, httpClient *az.HttpClient, subscriptionID, region string) ([]UsageEntry, error) {
+func FetchStorageQuota(ctx context.Context, httpClient *az.HTTPClient, subscriptionID, region string) ([]UsageEntry, error) {
 	log.Debug().Msgf("Querying storage quota for subscription %s in %s", subscriptionID, region)
 
 	entries, err := fetchUsages(ctx, httpClient, subscriptionID, region, "Microsoft.Storage", "2023-01-01", func(item usageItem) bool {

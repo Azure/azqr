@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+// Package cost compares retail and consumption pricing across regions.
 package cost
 
 import (
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Azure/azqr/internal/az"
+	"github.com/Azure/azqr/internal/plugins"
 	"github.com/Azure/azqr/internal/renderers"
 	"github.com/Azure/azqr/internal/scanners/plugins/region/types"
 	"github.com/Azure/azqr/internal/to"
@@ -30,7 +32,7 @@ func odataEscape(s string) string {
 // aggregating all Cost Management result pages.
 // historyMonths controls how many full calendar months of history to include (1–12; default 1).
 // This is the per-subscription phase of cost enrichment; safe to call in parallel across subscriptions.
-func FetchMeterCosts(ctx context.Context, httpClient *az.HttpClient, subscriptionID string, historyMonths int) ([]types.MeterCostData, error) {
+func FetchMeterCosts(ctx context.Context, httpClient *az.HTTPClient, subscriptionID string, historyMonths int) ([]types.MeterCostData, error) {
 	return queryMeterCosts(ctx, httpClient, subscriptionID, historyMonths)
 }
 
@@ -38,7 +40,7 @@ func FetchMeterCosts(ctx context.Context, httpClient *az.HttpClient, subscriptio
 // cross-region pricing in one pass. Call this exactly once with the union of all meter costs
 // collected across every subscription, then pass the result to ApplyCostDiffs per subscription.
 // regionsMap must contain every source and target region name in normalised form.
-func BuildRetailPricing(ctx context.Context, httpClient *az.HttpClient, allMeterCosts []types.MeterCostData, regionsMap map[string]bool) *types.CostComparisonData {
+func BuildRetailPricing(ctx context.Context, httpClient *az.HTTPClient, allMeterCosts []types.MeterCostData, regionsMap map[string]bool) *types.CostComparisonData {
 	if len(allMeterCosts) == 0 {
 		return nil
 	}
@@ -76,8 +78,9 @@ func ApplyCostDiffs(results []types.RegionComparison, subMeterCosts []types.Mete
 	}
 
 	for i := range results {
-		targetRegion := types.NormalizeRegionName(results[i].TargetRegion)
-		sourceRegion := types.NormalizeRegionName(results[i].SourceRegion)
+		res := &results[i]
+		targetRegion := types.NormalizeRegionName(res.TargetRegion)
+		sourceRegion := types.NormalizeRegionName(res.SourceRegion)
 
 		if !types.IsPhysicalRegion(sourceRegion) {
 			continue
@@ -132,10 +135,10 @@ func ApplyCostDiffs(results []types.RegionComparison, subMeterCosts []types.Mete
 		}
 
 		if totalWeight > 0 {
-			results[i].AvgCostDifference = weightedCostDiff / totalWeight
-			results[i].HasCostData = true
+			res.AvgCostDifference = weightedCostDiff / totalWeight
+			res.HasCostData = true
 			log.Debug().Msgf("Region %s->%s: %.2f%% avg cost diff (%d meters, $%.2f weight)",
-				sourceRegion, targetRegion, results[i].AvgCostDifference, metersCompared, totalWeight)
+				sourceRegion, targetRegion, res.AvgCostDifference, metersCompared, totalWeight)
 		}
 	}
 }
@@ -143,7 +146,7 @@ func ApplyCostDiffs(results []types.RegionComparison, subMeterCosts []types.Mete
 // EnrichWithCostData is a single-subscription convenience wrapper that calls FetchMeterCosts,
 // BuildRetailPricing, and ApplyCostDiffs in sequence. Use the three-phase approach in Scan for
 // multi-subscription scenarios to avoid redundant Retail API calls.
-func EnrichWithCostData(ctx context.Context, httpClient *az.HttpClient, subscriptionID string, results []types.RegionComparison) *types.CostComparisonData {
+func EnrichWithCostData(ctx context.Context, httpClient *az.HTTPClient, subscriptionID string, results []types.RegionComparison) *types.CostComparisonData {
 	meterCosts, err := FetchMeterCosts(ctx, httpClient, subscriptionID, 1)
 	if err != nil {
 		log.Warn().Err(err).Msg("Failed to get cost data from Cost Management API - cost comparison will be skipped")
@@ -172,7 +175,7 @@ func EnrichWithCostData(ctx context.Context, httpClient *az.HttpClient, subscrip
 	return shared
 }
 
-func queryMeterCosts(ctx context.Context, httpClient *az.HttpClient, subscriptionID string, historyMonths int) ([]types.MeterCostData, error) {
+func queryMeterCosts(ctx context.Context, httpClient *az.HTTPClient, subscriptionID string, historyMonths int) ([]types.MeterCostData, error) {
 	if historyMonths < 1 {
 		historyMonths = 1
 	}
@@ -188,7 +191,7 @@ func queryMeterCosts(ctx context.Context, httpClient *az.HttpClient, subscriptio
 	// Query the subscription for cost data
 	log.Debug().Msgf("Querying Cost Management API for subscription: %s", renderers.MaskSubscriptionID(subscriptionID, true))
 
-	scope := fmt.Sprintf("/subscriptions/%s", subscriptionID)
+	scope := "/subscriptions/" + subscriptionID
 
 	// Build query parameters - group by ResourceGuid (meter ID), ResourceId.
 	// AmortizedCost spreads reservation/savings-plan purchases over the usage they cover,
@@ -294,20 +297,20 @@ func parseCostManagementRows(properties *armcostmanagement.QueryProperties, subs
 		return nil, nil
 	}
 
-	resourceGuidIdx, costIdx := -1, -1
+	resourceGUIDIdx, costIdx := -1, -1
 	for i, col := range properties.Columns {
 		if col.Name == nil {
 			continue
 		}
 		switch *col.Name {
 		case "ResourceGuid":
-			resourceGuidIdx = i
+			resourceGUIDIdx = i
 		case "PreTaxCost", "Cost", "CostInBillingCurrency":
 			costIdx = i
 		}
 	}
 
-	if resourceGuidIdx == -1 {
+	if resourceGUIDIdx == -1 {
 		log.Warn().Msgf("Subscription %s: ResourceGuid column not found in Cost Management response", renderers.MaskSubscriptionID(subscriptionID, true))
 		return []types.MeterCostData{}, nil
 	}
@@ -316,15 +319,15 @@ func parseCostManagementRows(properties *armcostmanagement.QueryProperties, subs
 		return []types.MeterCostData{}, nil
 	}
 
-	log.Debug().Msgf("Using column indices: ResourceGuid=%d, Cost=%d", resourceGuidIdx, costIdx)
+	log.Debug().Msgf("Using column indices: ResourceGuid=%d, Cost=%d", resourceGUIDIdx, costIdx)
 
 	pageMeterCosts := make([]types.MeterCostData, 0, len(properties.Rows))
 	for _, row := range properties.Rows {
-		if len(row) <= resourceGuidIdx || len(row) <= costIdx {
+		if len(row) <= resourceGUIDIdx || len(row) <= costIdx {
 			continue
 		}
 
-		meterID := to.String(row[resourceGuidIdx])
+		meterID := to.String(row[resourceGUIDIdx])
 		cost := to.Float(row[costIdx])
 		if meterID == "" || cost <= 0 {
 			continue
@@ -343,7 +346,7 @@ func parseCostManagementRows(properties *armcostmanagement.QueryProperties, subs
 // getMeterMetadataFromRetailAPI queries the Retail Prices API to resolve meter IDs into
 // (meterName, productId, skuName) tuples. Batches run concurrently (10 workers, 15 meters/batch).
 // Batch size capped at 15 — 20 UUIDs per filter exceeds the Retail API URL length limit (~1000 chars).
-func getMeterMetadataFromRetailAPI(ctx context.Context, meterCosts []types.MeterCostData, httpClient *az.HttpClient) []types.MeterCostData {
+func getMeterMetadataFromRetailAPI(ctx context.Context, meterCosts []types.MeterCostData, httpClient *az.HTTPClient) []types.MeterCostData {
 	const (
 		meterBatchSize = 15
 		maxWorkers     = 10
@@ -383,46 +386,7 @@ func getMeterMetadataFromRetailAPI(ctx context.Context, meterCosts []types.Meter
 		go func() {
 			defer wg.Done()
 			for work := range jobs {
-				meterFilters := make([]string, len(work.batch))
-				for j, mc := range work.batch {
-					meterFilters[j] = fmt.Sprintf("meterId eq '%s'", odataEscape(mc.MeterID))
-				}
-				filter := fmt.Sprintf("currencyCode eq 'USD' and type eq 'Consumption' and isPrimaryMeterRegion eq true and (%s)",
-					strings.Join(meterFilters, " or "))
-				pageURL := baseURL + "?$filter=" + url.QueryEscape(filter)
-
-				for pageURL != "" {
-					body, err := httpClient.Do(ctx, pageURL)
-					if err != nil {
-						log.Debug().Err(err).Msg("Failed to query Retail API for metadata")
-						break
-					}
-					var priceResp types.RetailPriceResponse
-					if err := json.Unmarshal(body, &priceResp); err != nil {
-						break
-					}
-					for _, item := range priceResp.Items {
-						if item.MeterID == "" {
-							continue
-						}
-						for j := range work.batch {
-							if work.batch[j].MeterID == item.MeterID {
-								if work.batch[j].MeterName == "" || item.TierMinimumUnits < work.batch[j].TierMinimumUnits {
-									work.batch[j].MeterName = item.MeterName
-									work.batch[j].ProductID = item.ProductID
-									work.batch[j].ProductName = item.ProductName
-									work.batch[j].ServiceName = item.ServiceName
-									work.batch[j].SkuName = item.SkuName
-									work.batch[j].ArmSkuName = item.ArmSkuName
-									work.batch[j].ArmRegionName = item.ArmRegionName
-									work.batch[j].UnitOfMeasure = item.UnitOfMeasure
-									work.batch[j].TierMinimumUnits = item.TierMinimumUnits
-								}
-							}
-						}
-					}
-					pageURL = priceResp.NextPageLink
-				}
+				fetchMeterMetadataBatch(ctx, httpClient, baseURL, work.batch)
 				results[work.idx] = work.batch
 			}
 		}()
@@ -435,6 +399,58 @@ func getMeterMetadataFromRetailAPI(ctx context.Context, meterCosts []types.Meter
 	}
 	log.Debug().Msgf("Got metadata for %d out of %d requested meters", len(updatedMeters), len(meterCosts))
 	return updatedMeters
+}
+
+// fetchMeterMetadataBatch fills in the metadata of the meters in batch from the Retail Prices API.
+func fetchMeterMetadataBatch(ctx context.Context, httpClient *az.HTTPClient, baseURL string, batch []types.MeterCostData) {
+	meterFilters := make([]string, len(batch))
+	for j, mc := range batch {
+		meterFilters[j] = fmt.Sprintf("meterId eq '%s'", odataEscape(mc.MeterID))
+	}
+	filter := fmt.Sprintf("currencyCode eq 'USD' and type eq 'Consumption' and isPrimaryMeterRegion eq true and (%s)",
+		strings.Join(meterFilters, " or "))
+	pageURL := baseURL + "?$filter=" + url.QueryEscape(filter)
+
+	for pageURL != "" {
+		body, err := httpClient.Do(ctx, pageURL)
+		if err != nil {
+			log.Debug().Err(err).Msg("Failed to query Retail API for metadata")
+			plugins.ReportPartial(ctx, "retail pricing metadata query failed: %v", err)
+			break
+		}
+		var priceResp types.RetailPriceResponse
+		if err := json.Unmarshal(body, &priceResp); err != nil {
+			plugins.ReportPartial(ctx, "retail pricing metadata response could not be parsed: %v", err)
+			break
+		}
+		for _, item := range priceResp.Items {
+			if item.MeterID == "" {
+				continue
+			}
+			applyMeterMetadata(batch, item)
+		}
+		pageURL = priceResp.NextPageLink
+	}
+}
+
+// applyMeterMetadata copies item's metadata onto the matching meters, preferring the lowest tier.
+func applyMeterMetadata(batch []types.MeterCostData, item types.RetailPriceItem) {
+	for j := range batch {
+		if batch[j].MeterID != item.MeterID {
+			continue
+		}
+		if batch[j].MeterName == "" || item.TierMinimumUnits < batch[j].TierMinimumUnits {
+			batch[j].MeterName = item.MeterName
+			batch[j].ProductID = item.ProductID
+			batch[j].ProductName = item.ProductName
+			batch[j].ServiceName = item.ServiceName
+			batch[j].SkuName = item.SkuName
+			batch[j].ArmSkuName = item.ArmSkuName
+			batch[j].ArmRegionName = item.ArmRegionName
+			batch[j].UnitOfMeasure = item.UnitOfMeasure
+			batch[j].TierMinimumUnits = item.TierMinimumUnits
+		}
+	}
 }
 
 // selectTargetPrice picks the target-region price for one source meter from candidates that
@@ -462,7 +478,7 @@ func selectTargetPrice(candidates []types.RetailPriceItem) (best types.RetailPri
 // using the exact (meterName, productId, skuName) triple filter for every meter.
 // Region clause is omitted from the URL (causes 400s above ~750 chars); region
 // filtering is applied in-memory. Batches of 5 run in parallel (10 workers).
-func getMeterPricingAcrossRegions(ctx context.Context, meters []types.MeterCostData, httpClient *az.HttpClient, relevantRegions map[string]bool) (map[string]map[string]float64, []types.UoMError, []types.RetailPriceItem) {
+func getMeterPricingAcrossRegions(ctx context.Context, meters []types.MeterCostData, httpClient *az.HTTPClient, relevantRegions map[string]bool) (map[string]map[string]float64, []types.UoMError, []types.RetailPriceItem) {
 	const (
 		batchSize  = 5
 		maxWorkers = 10
@@ -470,8 +486,7 @@ func getMeterPricingAcrossRegions(ctx context.Context, meters []types.MeterCostD
 	baseURL := "https://prices.azure.com/api/retail/prices"
 	nowStr := time.Now().UTC().Format(time.RFC3339)
 
-	// serviceKey lookup is read-only during concurrent execution.
-	type serviceKey struct{ meterName, productID, skuName string }
+	// serviceLookup is read-only during concurrent execution.
 	serviceLookup := make(map[serviceKey][]types.MeterCostData, len(meters))
 	for _, m := range meters {
 		k := serviceKey{m.MeterName, m.ProductID, m.SkuName}
@@ -493,13 +508,7 @@ func getMeterPricingAcrossRegions(ctx context.Context, meters []types.MeterCostD
 	}
 
 	// Each worker collects its own partial results to avoid mutex contention.
-	type batchResult struct {
-		pricing        map[string]map[string]float64
-		effectiveDates map[string]map[string]string
-		uomErrors      []types.UoMError
-		items          []types.RetailPriceItem
-	}
-	batchResults := make([]batchResult, len(batches))
+	batchResults := make([]pricingBatchResult, len(batches))
 
 	jobs := make(chan batchWork, len(batches))
 	for _, b := range batches {
@@ -517,93 +526,9 @@ func getMeterPricingAcrossRegions(ctx context.Context, meters []types.MeterCostD
 		go func() {
 			defer wg.Done()
 			for work := range jobs {
-				meterFilters := make([]string, 0, len(work.batch))
-				for _, meter := range work.batch {
-					if meter.MeterName == "" {
-						continue
-					}
-					meterFilters = append(meterFilters, fmt.Sprintf(
-						"(meterName eq '%s' and productId eq '%s' and skuName eq '%s')",
-						odataEscape(meter.MeterName), odataEscape(meter.ProductID), odataEscape(meter.SkuName)))
-				}
-				if len(meterFilters) == 0 {
+				res, ok := fetchPricingBatch(ctx, httpClient, baseURL, nowStr, work.batch, serviceLookup, relevantRegions)
+				if !ok {
 					continue
-				}
-				// No region clause in the URL — region filtering happens in-memory below.
-				// Primary meters only, consistent with the source-meter lookup.
-				filter := fmt.Sprintf("currencyCode eq 'USD' and type eq 'Consumption' and isPrimaryMeterRegion eq true and (%s)",
-					strings.Join(meterFilters, " or "))
-				pageURL := baseURL + "?$filter=" + url.QueryEscape(filter)
-
-				res := batchResult{
-					pricing:        make(map[string]map[string]float64),
-					effectiveDates: make(map[string]map[string]string),
-				}
-				// candidates: source meterID -> region -> matching target items
-				candidates := make(map[string]map[string][]types.RetailPriceItem)
-				for pageURL != "" {
-					body, err := httpClient.Do(ctx, pageURL)
-					if err != nil {
-						log.Debug().Err(err).Msg("Failed to query pricing")
-						break
-					}
-					var priceResp types.RetailPriceResponse
-					if err := json.Unmarshal(body, &priceResp); err != nil {
-						break
-					}
-					for _, item := range priceResp.Items {
-						if item.RetailPrice <= 0 {
-							continue
-						}
-						// Filter to only relevant regions in-memory.
-						region := types.NormalizeRegionName(item.ArmRegionName)
-						if len(relevantRegions) > 0 && !relevantRegions[region] {
-							continue
-						}
-						key := serviceKey{item.MeterName, item.ProductID, item.SkuName}
-						meterMetas, found := serviceLookup[key]
-						if !found {
-							continue
-						}
-						for _, meterMeta := range meterMetas {
-							if item.TierMinimumUnits != meterMeta.TierMinimumUnits {
-								continue
-							}
-							if item.UnitOfMeasure != meterMeta.UnitOfMeasure {
-								res.uomErrors = append(res.uomErrors, types.UoMError{
-									OrigMeterID:   meterMeta.MeterID,
-									OrigUoM:       meterMeta.UnitOfMeasure,
-									TargetMeterID: item.MeterID,
-									TargetUoM:     item.UnitOfMeasure,
-								})
-								continue
-							}
-							if item.EffectiveStartDate > nowStr {
-								continue
-							}
-							if candidates[meterMeta.MeterID] == nil {
-								candidates[meterMeta.MeterID] = make(map[string][]types.RetailPriceItem)
-							}
-							candidates[meterMeta.MeterID][region] = append(candidates[meterMeta.MeterID][region], item)
-						}
-					}
-					pageURL = priceResp.NextPageLink
-				}
-				for meterID, byRegion := range candidates {
-					for region, items := range byRegion {
-						item, ok := selectTargetPrice(items)
-						if !ok {
-							log.Warn().Msgf("Ambiguous target meters for meter %s in region %s — excluded from comparison", meterID, region)
-							continue
-						}
-						if res.pricing[meterID] == nil {
-							res.pricing[meterID] = make(map[string]float64)
-							res.effectiveDates[meterID] = make(map[string]string)
-						}
-						res.pricing[meterID][region] = item.RetailPrice
-						res.effectiveDates[meterID][region] = item.EffectiveStartDate
-						res.items = append(res.items, item)
-					}
 				}
 				batchResults[work.idx] = res
 			}
@@ -611,7 +536,131 @@ func getMeterPricingAcrossRegions(ctx context.Context, meters []types.MeterCostD
 	}
 	wg.Wait()
 
-	// Merge per-batch results.
+	allPricing, allUomErrors, allPriceItems := mergePricingBatches(batchResults)
+
+	log.Debug().Msgf("Got pricing for %d meters with %d UoM errors", len(allPricing), len(allUomErrors))
+	if len(allUomErrors) > 0 {
+		log.Warn().Msgf("Warning: Different unit of measure for %d meter(s) — excluded from comparison.", len(allUomErrors))
+	}
+	return allPricing, allUomErrors, allPriceItems
+}
+
+type serviceKey struct{ meterName, productID, skuName string }
+
+type pricingBatchResult struct {
+	pricing        map[string]map[string]float64
+	effectiveDates map[string]map[string]string
+	uomErrors      []types.UoMError
+	items          []types.RetailPriceItem
+}
+
+// fetchPricingBatch queries pricing for one batch of meters. ok is false when the batch
+// has no meters with a name and no request was made.
+func fetchPricingBatch(ctx context.Context, httpClient *az.HTTPClient, baseURL, nowStr string, batch []types.MeterCostData, serviceLookup map[serviceKey][]types.MeterCostData, relevantRegions map[string]bool) (res pricingBatchResult, ok bool) {
+	meterFilters := make([]string, 0, len(batch))
+	for _, meter := range batch {
+		if meter.MeterName == "" {
+			continue
+		}
+		meterFilters = append(meterFilters, fmt.Sprintf(
+			"(meterName eq '%s' and productId eq '%s' and skuName eq '%s')",
+			odataEscape(meter.MeterName), odataEscape(meter.ProductID), odataEscape(meter.SkuName)))
+	}
+	if len(meterFilters) == 0 {
+		return res, false
+	}
+	// No region clause in the URL — region filtering happens in-memory below.
+	// Primary meters only, consistent with the source-meter lookup.
+	filter := fmt.Sprintf("currencyCode eq 'USD' and type eq 'Consumption' and isPrimaryMeterRegion eq true and (%s)",
+		strings.Join(meterFilters, " or "))
+	pageURL := baseURL + "?$filter=" + url.QueryEscape(filter)
+
+	res = pricingBatchResult{
+		pricing:        make(map[string]map[string]float64),
+		effectiveDates: make(map[string]map[string]string),
+	}
+	// candidates: source meterID -> region -> matching target items
+	candidates := make(map[string]map[string][]types.RetailPriceItem)
+	for pageURL != "" {
+		body, err := httpClient.Do(ctx, pageURL)
+		if err != nil {
+			log.Debug().Err(err).Msg("Failed to query pricing")
+			plugins.ReportPartial(ctx, "retail pricing query failed: %v", err)
+			break
+		}
+		var priceResp types.RetailPriceResponse
+		if err := json.Unmarshal(body, &priceResp); err != nil {
+			plugins.ReportPartial(ctx, "retail pricing response could not be parsed: %v", err)
+			break
+		}
+		for _, item := range priceResp.Items {
+			collectCandidates(&res, candidates, item, nowStr, serviceLookup, relevantRegions)
+		}
+		pageURL = priceResp.NextPageLink
+	}
+	selectBatchPrices(&res, candidates)
+	return res, true
+}
+
+// collectCandidates adds item to candidates for each matching source meter, recording UoM mismatches.
+func collectCandidates(res *pricingBatchResult, candidates map[string]map[string][]types.RetailPriceItem, item types.RetailPriceItem, nowStr string, serviceLookup map[serviceKey][]types.MeterCostData, relevantRegions map[string]bool) {
+	if item.RetailPrice <= 0 {
+		return
+	}
+	// Filter to only relevant regions in-memory.
+	region := types.NormalizeRegionName(item.ArmRegionName)
+	if len(relevantRegions) > 0 && !relevantRegions[region] {
+		return
+	}
+	meterMetas, found := serviceLookup[serviceKey{item.MeterName, item.ProductID, item.SkuName}]
+	if !found {
+		return
+	}
+	for _, meterMeta := range meterMetas {
+		if item.TierMinimumUnits != meterMeta.TierMinimumUnits {
+			continue
+		}
+		if item.UnitOfMeasure != meterMeta.UnitOfMeasure {
+			res.uomErrors = append(res.uomErrors, types.UoMError{
+				OrigMeterID:   meterMeta.MeterID,
+				OrigUoM:       meterMeta.UnitOfMeasure,
+				TargetMeterID: item.MeterID,
+				TargetUoM:     item.UnitOfMeasure,
+			})
+			continue
+		}
+		if item.EffectiveStartDate > nowStr {
+			continue
+		}
+		if candidates[meterMeta.MeterID] == nil {
+			candidates[meterMeta.MeterID] = make(map[string][]types.RetailPriceItem)
+		}
+		candidates[meterMeta.MeterID][region] = append(candidates[meterMeta.MeterID][region], item)
+	}
+}
+
+// selectBatchPrices picks one target price per meter and region from the collected candidates.
+func selectBatchPrices(res *pricingBatchResult, candidates map[string]map[string][]types.RetailPriceItem) {
+	for meterID, byRegion := range candidates {
+		for region, items := range byRegion {
+			item, ok := selectTargetPrice(items)
+			if !ok {
+				log.Warn().Msgf("Ambiguous target meters for meter %s in region %s — excluded from comparison", meterID, region)
+				continue
+			}
+			if res.pricing[meterID] == nil {
+				res.pricing[meterID] = make(map[string]float64)
+				res.effectiveDates[meterID] = make(map[string]string)
+			}
+			res.pricing[meterID][region] = item.RetailPrice
+			res.effectiveDates[meterID][region] = item.EffectiveStartDate
+			res.items = append(res.items, item)
+		}
+	}
+}
+
+// mergePricingBatches merges per-batch results, keeping the latest effective date per meter and region.
+func mergePricingBatches(batchResults []pricingBatchResult) (map[string]map[string]float64, []types.UoMError, []types.RetailPriceItem) {
 	allPricing := make(map[string]map[string]float64)
 	allEffectiveDates := make(map[string]map[string]string)
 	var allUomErrors []types.UoMError
@@ -638,18 +687,25 @@ func getMeterPricingAcrossRegions(ctx context.Context, meters []types.MeterCostD
 		allUomErrors = append(allUomErrors, res.uomErrors...)
 		allPriceItems = append(allPriceItems, res.items...)
 	}
-
-	log.Debug().Msgf("Got pricing for %d meters with %d UoM errors", len(allPricing), len(allUomErrors))
-	if len(allUomErrors) > 0 {
-		log.Warn().Msgf("Warning: Different unit of measure for %d meter(s) — excluded from comparison.", len(allUomErrors))
-	}
 	return allPricing, allUomErrors, allPriceItems
 }
 
 // BuildCostDetailsForOutput transforms meter metadata, pricing, and comparison results
 // into the JSON output format matching PowerShell Perform-RegionComparison.ps1
 func BuildCostDetailsForOutput(meterMetadata []types.MeterCostData, meterPricing map[string]map[string]float64, priceItems []types.RetailPriceItem, uomErrors []types.UoMError) map[string]interface{} {
-	// Build inputs: meter metadata (like PowerShell inputs table)
+	prices := buildPriceRows(meterMetadata, meterPricing, priceItems)
+	warnOnDuplicateOrigRegionRows(prices)
+
+	return map[string]interface{}{
+		"inputs":    buildInputRows(meterMetadata),
+		"prices":    prices,
+		"pricemap":  buildPriceMap(meterMetadata, meterPricing, priceItems),
+		"uomErrors": buildUomErrorRows(uomErrors),
+	}
+}
+
+// buildInputRows builds inputs: meter metadata (like PowerShell inputs table)
+func buildInputRows(meterMetadata []types.MeterCostData) []map[string]interface{} {
 	inputs := make([]map[string]interface{}, 0, len(meterMetadata))
 	for _, meter := range meterMetadata {
 		inputs = append(inputs, map[string]interface{}{
@@ -662,10 +718,13 @@ func BuildCostDetailsForOutput(meterMetadata []types.MeterCostData, meterPricing
 			"tierMinimumUnits": meter.TierMinimumUnits,
 		})
 	}
+	return inputs
+}
 
-	// Build prices: detailed pricing table (like PowerShell prices table)
-	// Format: OrigMeterId, OrigRegion (X marker), MeterId, ServiceFamily, ServiceName, MeterName,
-	// ProductId, ProductName, SkuName, UnitOfMeasure, RetailPrice, Region, PriceDiffToOrigin, PercentageDiffToOrigin
+// buildPriceRows builds prices: detailed pricing table (like PowerShell prices table)
+// Format: OrigMeterId, OrigRegion (X marker), MeterId, ServiceFamily, ServiceName, MeterName,
+// ProductId, ProductName, SkuName, UnitOfMeasure, RetailPrice, Region, PriceDiffToOrigin, PercentageDiffToOrigin
+func buildPriceRows(meterMetadata []types.MeterCostData, meterPricing map[string]map[string]float64, priceItems []types.RetailPriceItem) []map[string]interface{} {
 	prices := make([]map[string]interface{}, 0)
 
 	// Create a map of original meter IDs to their regions for marking
@@ -674,36 +733,23 @@ func BuildCostDetailsForOutput(meterMetadata []types.MeterCostData, meterPricing
 		origMeterRegions[meter.MeterID] = types.NormalizeRegionName(meter.ArmRegionName)
 	}
 
-	// Process all price items
 	for _, item := range priceItems {
-		// Find the original meter this price item matches
-		var origMeterID string
-		for _, meter := range meterMetadata {
-			if meter.MeterName == item.MeterName && meter.ProductID == item.ProductID && meter.SkuName == item.SkuName && meter.TierMinimumUnits == item.TierMinimumUnits {
-				origMeterID = meter.MeterID
-				break
-			}
-		}
-
+		origMeterID := findOrigMeterID(meterMetadata, item)
 		if origMeterID == "" {
 			continue // Skip if we can't find the original meter
 		}
 
 		// Check if this is the original region
 		origRegionMarker := ""
-		itemRegion := types.NormalizeRegionName(item.ArmRegionName)
-		if origReg, ok := origMeterRegions[origMeterID]; ok && origReg == itemRegion {
+		origReg, hasOrigReg := origMeterRegions[origMeterID]
+		if hasOrigReg && origReg == types.NormalizeRegionName(item.ArmRegionName) {
 			origRegionMarker = "X"
 		}
 
 		// Get baseline price (from original region) for calculating differences
 		baselinePrice := 0.0
-		if origReg, ok := origMeterRegions[origMeterID]; ok {
-			if pricing, ok := meterPricing[origMeterID]; ok {
-				if price, ok := pricing[origReg]; ok {
-					baselinePrice = price
-				}
-			}
+		if hasOrigReg {
+			baselinePrice = meterPricing[origMeterID][origReg]
 		}
 
 		// Calculate price differences
@@ -713,7 +759,7 @@ func BuildCostDetailsForOutput(meterMetadata []types.MeterCostData, meterPricing
 			percentageDiff = ((item.RetailPrice - baselinePrice) / baselinePrice)
 		}
 
-		priceRow := map[string]interface{}{
+		prices = append(prices, map[string]interface{}{
 			"origMeterId":            origMeterID,
 			"origRegion":             origRegionMarker,
 			"meterId":                item.MeterID,
@@ -728,12 +774,24 @@ func BuildCostDetailsForOutput(meterMetadata []types.MeterCostData, meterPricing
 			"region":                 item.ArmRegionName,
 			"priceDiffToOrigin":      priceDiff,
 			"percentageDiffToOrigin": percentageDiff,
-		}
-		prices = append(prices, priceRow)
+		})
 	}
+	return prices
+}
 
-	// Validate for duplicate meters (like PowerShell duplicate check at lines 265-272)
-	// Check if there are duplicate combinations of (OrigMeterId, MeterName, ProductId, SkuName) for original region rows
+// findOrigMeterID returns the ID of the original meter a price item matches, or "" if none.
+func findOrigMeterID(meterMetadata []types.MeterCostData, item types.RetailPriceItem) string {
+	for _, meter := range meterMetadata {
+		if meter.MeterName == item.MeterName && meter.ProductID == item.ProductID && meter.SkuName == item.SkuName && meter.TierMinimumUnits == item.TierMinimumUnits {
+			return meter.MeterID
+		}
+	}
+	return ""
+}
+
+// warnOnDuplicateOrigRegionRows validates for duplicate meters (like PowerShell duplicate check at lines 265-272):
+// duplicate combinations of (OrigMeterId, MeterName, ProductId, SkuName) for original region rows.
+func warnOnDuplicateOrigRegionRows(prices []map[string]interface{}) {
 	type meterKey struct {
 		origMeterID string
 		meterName   string
@@ -743,17 +801,18 @@ func BuildCostDetailsForOutput(meterMetadata []types.MeterCostData, meterPricing
 	origRegionRows := make(map[meterKey]int)
 	for _, priceRow := range prices {
 		if origRegion, ok := priceRow["origRegion"].(string); ok && origRegion == "X" {
-			key := meterKey{
-				origMeterID: priceRow["origMeterId"].(string),
-				meterName:   priceRow["meterName"].(string),
-				productID:   priceRow["productId"].(string),
-				skuName:     priceRow["skuName"].(string),
+			// Missing or non-string fields are skipped rather than panicking on malformed API data.
+			origMeterID, ok1 := priceRow["origMeterId"].(string)
+			meterName, ok2 := priceRow["meterName"].(string)
+			productID, ok3 := priceRow["productId"].(string)
+			skuName, ok4 := priceRow["skuName"].(string)
+			if !ok1 || !ok2 || !ok3 || !ok4 {
+				continue
 			}
-			origRegionRows[key]++
+			origRegionRows[meterKey{origMeterID: origMeterID, meterName: meterName, productID: productID, skuName: skuName}]++
 		}
 	}
 
-	// Check for duplicates
 	duplicateCount := 0
 	for _, count := range origRegionRows {
 		if count > 1 {
@@ -765,80 +824,82 @@ func BuildCostDetailsForOutput(meterMetadata []types.MeterCostData, meterPricing
 		log.Error().Msgf("Found %d duplicate target meter(s) for the same region. This indicates an issue with pricing API data.", duplicateCount)
 		log.Warn().Msg("Continuing with duplicate data - please review the prices output for data quality issues")
 	}
+}
 
-	// Build pricemap: summary showing which regions are cheaper/same/more expensive per meter (like PowerShell pricemap table)
-	// Format: MeterId, MeterName, ProductName, SkuName, OriginalRegion, LowerPricedRegions, SamePricedRegions, HigherPricedRegions
+// buildPriceMap builds pricemap: summary showing which regions are cheaper/same/more expensive per meter (like PowerShell pricemap table)
+// Format: MeterId, MeterName, ProductName, SkuName, OriginalRegion, LowerPricedRegions, SamePricedRegions, HigherPricedRegions
+func buildPriceMap(meterMetadata []types.MeterCostData, meterPricing map[string]map[string]float64, priceItems []types.RetailPriceItem) []map[string]interface{} {
 	pricemap := make([]map[string]interface{}, 0)
 
 	for _, meter := range meterMetadata {
-		if pricing, ok := meterPricing[meter.MeterID]; ok {
-			// Get original region price
-			origRegion := types.NormalizeRegionName(meter.ArmRegionName)
-			origPrice, hasOrigPrice := pricing[origRegion]
-			if !hasOrigPrice {
-				continue
-			}
+		pricing, ok := meterPricing[meter.MeterID]
+		if !ok {
+			continue
+		}
+		// Get original region price
+		origRegion := types.NormalizeRegionName(meter.ArmRegionName)
+		origPrice, hasOrigPrice := pricing[origRegion]
+		if !hasOrigPrice {
+			continue
+		}
 
-			// Find the product name from price items
-			productName := ""
-			for _, item := range priceItems {
-				if item.MeterID == meter.MeterID ||
-					(item.MeterName == meter.MeterName && item.ProductID == meter.ProductID && item.SkuName == meter.SkuName && item.TierMinimumUnits == meter.TierMinimumUnits) {
-					productName = item.ProductName
-					break
-				}
-			}
+		lowerPriced, samePriced, higherPriced := categorizeRegionsByPrice(pricing, origRegion, origPrice)
 
-			// Categorize regions by price comparison
-			lowerPriced := make([]string, 0)
-			samePriced := make([]string, 0)
-			higherPriced := make([]string, 0)
+		pricemap = append(pricemap, map[string]interface{}{
+			"meterId":             meter.MeterID,
+			"meterName":           meter.MeterName,
+			"productName":         findProductName(meter, priceItems),
+			"skuName":             meter.SkuName,
+			"originalRegion":      meter.ArmRegionName,
+			"lowerPricedRegions":  strings.Join(lowerPriced, ", "),
+			"samePricedRegions":   strings.Join(samePriced, ", "),
+			"higherPricedRegions": strings.Join(higherPriced, ", "),
+		})
+	}
+	return pricemap
+}
 
-			for region, price := range pricing {
-				if region == origRegion {
-					continue // Skip original region
-				}
-
-				if price < origPrice {
-					lowerPriced = append(lowerPriced, region)
-				} else if price == origPrice {
-					samePriced = append(samePriced, region)
-				} else {
-					higherPriced = append(higherPriced, region)
-				}
-			}
-
-			pricemapRow := map[string]interface{}{
-				"meterId":             meter.MeterID,
-				"meterName":           meter.MeterName,
-				"productName":         productName,
-				"skuName":             meter.SkuName,
-				"originalRegion":      meter.ArmRegionName,
-				"lowerPricedRegions":  strings.Join(lowerPriced, ", "),
-				"samePricedRegions":   strings.Join(samePriced, ", "),
-				"higherPricedRegions": strings.Join(higherPriced, ", "),
-			}
-			pricemap = append(pricemap, pricemapRow)
+// findProductName finds the product name of a meter from price items.
+func findProductName(meter types.MeterCostData, priceItems []types.RetailPriceItem) string {
+	for _, item := range priceItems {
+		if item.MeterID == meter.MeterID ||
+			(item.MeterName == meter.MeterName && item.ProductID == meter.ProductID && item.SkuName == meter.SkuName && item.TierMinimumUnits == meter.TierMinimumUnits) {
+			return item.ProductName
 		}
 	}
+	return ""
+}
 
-	// Build uomErrors: list of UoM mismatches (like PowerShell uomErrors table)
-	uomErrorsOutput := make([]map[string]interface{}, 0, len(uomErrors))
+// categorizeRegionsByPrice categorizes regions (other than origRegion) by price comparison to origPrice.
+func categorizeRegionsByPrice(pricing map[string]float64, origRegion string, origPrice float64) (lower, same, higher []string) {
+	lower, same, higher = make([]string, 0), make([]string, 0), make([]string, 0)
+	for region, price := range pricing {
+		switch {
+		case region == origRegion:
+			continue // Skip original region
+		case price < origPrice:
+			lower = append(lower, region)
+		case price == origPrice:
+			same = append(same, region)
+		default:
+			higher = append(higher, region)
+		}
+	}
+	return lower, same, higher
+}
+
+// buildUomErrorRows builds uomErrors: list of UoM mismatches (like PowerShell uomErrors table)
+func buildUomErrorRows(uomErrors []types.UoMError) []map[string]interface{} {
+	rows := make([]map[string]interface{}, 0, len(uomErrors))
 	for _, err := range uomErrors {
-		uomErrorsOutput = append(uomErrorsOutput, map[string]interface{}{
+		rows = append(rows, map[string]interface{}{
 			"origMeterID":   err.OrigMeterID,
 			"origUoM":       err.OrigUoM,
 			"targetMeterID": err.TargetMeterID,
 			"targetUoM":     err.TargetUoM,
 		})
 	}
-
-	return map[string]interface{}{
-		"inputs":    inputs,
-		"prices":    prices,
-		"pricemap":  pricemap,
-		"uomErrors": uomErrorsOutput,
-	}
+	return rows
 }
 
 // MergeCostData merges src into dst, deduplicating meters by meterID.
