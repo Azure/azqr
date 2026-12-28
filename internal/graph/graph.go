@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"sort"
 	"strconv"
 	"time"
 
@@ -113,6 +114,7 @@ func (q *QueryClient) Query(ctx context.Context, query string, subscriptions map
 	for s := range subscriptions {
 		subscriptionIDs = append(subscriptionIDs, s)
 	}
+	sort.Strings(subscriptionIDs)
 
 	// Run the query in batches of 300 subscriptions
 	const batchSize = 300
