@@ -236,9 +236,9 @@ queries:
 
 	// Verify each recommendation
 	expectedGuids := []string{"query-001", "query-002", "query-003"}
-	for i, expectedGuid := range expectedGuids {
-		if recommendations[i].RecommendationID != expectedGuid {
-			t.Errorf("Recommendation %d: expected GUID '%s', got '%s'", i, expectedGuid, recommendations[i].RecommendationID)
+	for i, expectedGUID := range expectedGuids {
+		if recommendations[i].RecommendationID != expectedGUID {
+			t.Errorf("Recommendation %d: expected GUID '%s', got '%s'", i, expectedGUID, recommendations[i].RecommendationID)
 		}
 	}
 }

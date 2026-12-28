@@ -21,7 +21,7 @@ var rulesCmd = &cobra.Command{
 	Long:         "Print all recommendations as markdown table",
 	Args:         cobra.NoArgs,
 	SilenceUsage: true,
-	Run: func(cmd *cobra.Command, args []string) {
+	Run: func(cmd *cobra.Command, _ []string) {
 		oj, _ := cmd.Flags().GetBool("json")
 		output := renderers.GetAllRecommendations(!oj)
 		fmt.Println(output)

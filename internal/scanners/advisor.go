@@ -18,6 +18,7 @@ import (
 // AdvisorScanner - Advisor scanner
 type AdvisorScanner struct{}
 
+// Scan returns the Azure Advisor recommendations of the subscriptions.
 func (s *AdvisorScanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscriptions map[string]string, filters *models.Filters) []*models.AdvisorResult {
 	models.LogResourceTypeScan("Advisor Recommendations")
 

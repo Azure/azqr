@@ -24,7 +24,7 @@ var sqlSkipList = map[string]bool{
 // quotas. It skips per-server and per-database sub-limits so callers only see
 // actionable regional counters such as Servers, ElasticPools, DTUs, and vCores.
 // The caller should treat a nil return as "no data available".
-func FetchSQLQuota(ctx context.Context, httpClient *az.HttpClient, subscriptionID, region string) ([]UsageEntry, error) {
+func FetchSQLQuota(ctx context.Context, httpClient *az.HTTPClient, subscriptionID, region string) ([]UsageEntry, error) {
 	log.Debug().Msgf("Querying SQL quota for subscription %s in %s", subscriptionID, region)
 
 	entries, err := fetchUsages(ctx, httpClient, subscriptionID, region, "Microsoft.Sql", "2021-11-01", func(item usageItem) bool {

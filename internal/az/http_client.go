@@ -24,10 +24,11 @@ type NopReadSeekCloser struct {
 	*bytes.Reader
 }
 
+// Close is a no-op; it exists to satisfy io.Closer.
 func (NopReadSeekCloser) Close() error { return nil }
 
 // Sharing the transport means all scanners reuse the same TCP/TLS connection pool,
-// eliminating repeated TLS handshakes on every NewHttpClient call.
+// eliminating repeated TLS handshakes on every NewHTTPClient call.
 // MaxIdleConnsPerHost is raised from Go's default of 2 to allow enough warm
 // connections for concurrent Azure Resource Graph and ARM requests.
 var sharedTransport = &http.Transport{
@@ -37,14 +38,14 @@ var sharedTransport = &http.Transport{
 	ForceAttemptHTTP2:   true,
 }
 
-// HttpClient wraps Azure SDK pipeline for authenticated HTTP requests with built-in retry logic
-type HttpClient struct {
+// HTTPClient wraps Azure SDK pipeline for authenticated HTTP requests with built-in retry logic
+type HTTPClient struct {
 	pipeline     runtime.Pipeline
 	costPipeline runtime.Pipeline
 }
 
-// HttpClientOptions configures the HTTP client behavior
-type HttpClientOptions struct {
+// HTTPClientOptions configures the HTTP client behavior
+type HTTPClientOptions struct {
 	Timeout          time.Duration // Per-attempt timeout
 	MaxRetries       int32
 	OperationTimeout time.Duration      // Total operation timeout including all retries
@@ -53,12 +54,12 @@ type HttpClientOptions struct {
 	ThrottlingPolicy policy.Policy      // Optional limiter override; nil shares process-wide pacing
 }
 
-// DefaultHttpClientOptions returns the default options for production use
-func DefaultHttpClientOptions(timeout time.Duration) *HttpClientOptions {
+// DefaultHTTPClientOptions returns the default options for production use
+func DefaultHTTPClientOptions(timeout time.Duration) *HTTPClientOptions {
 	resourceManagerEndpoint := GetResourceManagerEndpoint()
-	scope := fmt.Sprintf("%s/.default", resourceManagerEndpoint)
+	scope := resourceManagerEndpoint + "/.default"
 
-	return &HttpClientOptions{
+	return &HTTPClientOptions{
 		Timeout:          timeout,
 		MaxRetries:       5,
 		OperationTimeout: timeout * 10, // 10x per-attempt for retries + backoff
@@ -66,11 +67,11 @@ func DefaultHttpClientOptions(timeout time.Duration) *HttpClientOptions {
 	}
 }
 
-// NewHttpClient creates a new Azure HTTP client using Azure SDK's pipeline with built-in retry logic.
+// NewHTTPClient creates a new Azure HTTP client using Azure SDK's pipeline with built-in retry logic.
 // Pass nil for opts to use default options with the specified timeout.
-func NewHttpClient(cred azcore.TokenCredential, opts *HttpClientOptions) *HttpClient {
+func NewHTTPClient(cred azcore.TokenCredential, opts *HTTPClientOptions) *HTTPClient {
 	if opts == nil {
-		opts = DefaultHttpClientOptions(30 * time.Second)
+		opts = DefaultHTTPClientOptions(30 * time.Second)
 	}
 
 	// Configure retry options - Azure SDK handles exponential backoff automatically
@@ -125,13 +126,13 @@ func NewHttpClient(cred azcore.TokenCredential, opts *HttpClientOptions) *HttpCl
 	)
 
 	costOptions := costClientOptions(*clientOpts)
-	return &HttpClient{
+	return &HTTPClient{
 		pipeline:     pipeline,
 		costPipeline: runtime.NewPipeline("azqr-http-client", "v1.0.0", pipelineOptions, &costOptions),
 	}
 }
 
-func (c *HttpClient) requestPipeline(req *policy.Request) runtime.Pipeline {
+func (c *HTTPClient) requestPipeline(req *policy.Request) runtime.Pipeline {
 	if throttling.IsCostManagementQuery(req.Raw()) {
 		return c.costPipeline
 	}
@@ -139,18 +140,18 @@ func (c *HttpClient) requestPipeline(req *policy.Request) runtime.Pipeline {
 }
 
 // Do performs an HTTP GET request with automatic authentication, throttling, and retries
-func (c *HttpClient) Do(ctx context.Context, url string) ([]byte, error) {
+func (c *HTTPClient) Do(ctx context.Context, url string) ([]byte, error) {
 	body, _, err := c.doRequest(ctx, http.MethodGet, url, nil)
 	return body, err
 }
 
 // DoPost performs an HTTP POST request with automatic authentication, throttling, and retries
-func (c *HttpClient) DoPost(ctx context.Context, url string, body io.ReadSeekCloser) ([]byte, *http.Response, error) {
+func (c *HTTPClient) DoPost(ctx context.Context, url string, body io.ReadSeekCloser) ([]byte, *http.Response, error) {
 	return c.doRequest(ctx, http.MethodPost, url, body)
 }
 
 // DoPostStream performs an HTTP POST request and returns the unread response body. The caller must close it.
-func (c *HttpClient) DoPostStream(ctx context.Context, url string, body io.ReadSeekCloser) (*http.Response, error) {
+func (c *HTTPClient) DoPostStream(ctx context.Context, url string, body io.ReadSeekCloser) (*http.Response, error) {
 	req, err := runtime.NewRequest(ctx, http.MethodPost, url)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
@@ -186,7 +187,7 @@ func (c *HttpClient) DoPostStream(ctx context.Context, url string, body io.ReadS
 }
 
 // doRequest is the common implementation for HTTP requests
-func (c *HttpClient) doRequest(ctx context.Context, method, url string, body io.ReadSeekCloser) ([]byte, *http.Response, error) {
+func (c *HTTPClient) doRequest(ctx context.Context, method, url string, body io.ReadSeekCloser) ([]byte, *http.Response, error) {
 	// Create HTTP request
 	req, err := runtime.NewRequest(ctx, method, url)
 	if err != nil {

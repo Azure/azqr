@@ -3,7 +3,11 @@
 
 package pipeline
 
-import "github.com/Azure/azqr/internal/findings"
+import (
+	"context"
+
+	"github.com/Azure/azqr/internal/findings"
+)
 
 // FindingsSummaryStage builds the canonical recommendation summary.
 type FindingsSummaryStage struct {
@@ -16,11 +20,11 @@ func NewFindingsSummaryStage() *FindingsSummaryStage {
 }
 
 // Execute builds the summary after all recommendation-producing stages finish.
-func (s *FindingsSummaryStage) Execute(ctx *ScanContext) error {
-	ctx.ReportData.Summary = findings.Build(
-		ctx.ReportData.Recommendations,
-		ctx.ReportData.Graph,
-		len(ctx.ReportData.Resources),
+func (s *FindingsSummaryStage) Execute(ctx context.Context, sc *ScanContext) error {
+	sc.ReportData.Summary = findings.Build(
+		sc.ReportData.Recommendations,
+		sc.ReportData.Graph,
+		len(sc.ReportData.Resources),
 	)
 	return nil
 }

@@ -2,10 +2,10 @@
 // Licensed under the MIT License.
 
 // Package sku provides typed Azure SKU availability providers for the region selection plugin.
-// Each Azure resource provider is implemented as a [SKUProvider] that knows how to fetch and
+// Each Azure resource provider is implemented as a [Provider] that knows how to fetch and
 // interpret SKU availability for its specific ARM endpoint and response shape.
 //
-// To add a new provider, implement [SKUProvider] and call [Register] in an init() function.
+// To add a new provider, implement [Provider] and call [Register] in an init() function.
 // All providers in this package are registered automatically when the package is imported.
 package sku
 
@@ -19,8 +19,8 @@ import (
 	"github.com/Azure/azqr/internal/scanners/plugins/region/types"
 )
 
-// SKUProvider knows how to fetch and interpret SKU availability for one Azure resource type.
-type SKUProvider interface {
+// Provider knows how to fetch and interpret SKU availability for one Azure resource type.
+type Provider interface {
 	// ResourceType returns the lowercase ARM resource type,
 	// e.g. "microsoft.compute/virtualmachines".
 	ResourceType() string
@@ -29,14 +29,14 @@ type SKUProvider interface {
 	// given subscription and region. An API error (404, 403, throttling) must be
 	// returned as a non-nil error, not as an empty map — the cache distinguishes
 	// between "no SKUs available" (empty map) and "API call failed" (error).
-	FetchSKUs(ctx context.Context, subscriptionID, region string, client *az.HttpClient) (map[string]types.SKUAvailability, error)
+	FetchSKUs(ctx context.Context, subscriptionID, region string, client *az.HTTPClient) (map[string]types.SKUAvailability, error)
 }
 
-var registry = map[string]SKUProvider{}
+var registry = map[string]Provider{}
 
 // Register adds a provider to the global registry. It is typically called from init().
 // Registering the same resource type twice panics.
-func Register(p SKUProvider) {
+func Register(p Provider) {
 	key := strings.ToLower(p.ResourceType())
 	if _, exists := registry[key]; exists {
 		panic(fmt.Sprintf("sku: duplicate provider registration for %q", key))
@@ -45,7 +45,7 @@ func Register(p SKUProvider) {
 }
 
 // Get returns the provider for the given resource type, or nil if none is registered.
-func Get(resourceType string) SKUProvider {
+func Get(resourceType string) Provider {
 	return registry[strings.ToLower(resourceType)]
 }
 
@@ -87,7 +87,7 @@ type armPage[T any] struct {
 func FetchPagedSKUs[T any](
 	ctx context.Context,
 	startURL string,
-	client *az.HttpClient,
+	client *az.HTTPClient,
 	extract func(item T) (skuName string, avail types.SKUAvailability, ok bool),
 ) (map[string]types.SKUAvailability, error) {
 	items, err := FetchAllItems[T](ctx, startURL, client)
@@ -104,7 +104,7 @@ func FetchPagedSKUs[T any](
 }
 
 // FetchAllItems follows nextLink pagination and returns every item from a standard ARM list endpoint.
-func FetchAllItems[T any](ctx context.Context, startURL string, client *az.HttpClient) ([]T, error) {
+func FetchAllItems[T any](ctx context.Context, startURL string, client *az.HTTPClient) ([]T, error) {
 	var items []T
 	url := startURL
 	for url != "" {

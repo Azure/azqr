@@ -7,7 +7,8 @@ package skus
 
 import (
 	_ "embed"
-	"fmt"
+	"slices"
+	"strconv"
 
 	"gopkg.in/yaml.v3"
 )
@@ -59,7 +60,7 @@ func Lookup(skuName string) (SKU, bool) {
 
 // ListAll returns all known SKU entries.
 func ListAll() []SKU {
-	return allSKUs
+	return slices.Clone(allSKUs)
 }
 
 // ComputeCapacity returns a capacity string for a resource given its SKU name,
@@ -68,13 +69,13 @@ func ComputeCapacity(skuName string, skuCapacity int, isVMSS bool) string {
 	if skuCapacity > 0 {
 		if isVMSS {
 			if sku, ok := Lookup(skuName); ok && sku.VCPUs > 0 {
-				return fmt.Sprint(skuCapacity * sku.VCPUs)
+				return strconv.Itoa(skuCapacity * sku.VCPUs)
 			}
 		}
-		return fmt.Sprint(skuCapacity)
+		return strconv.Itoa(skuCapacity)
 	}
 	if sku, ok := Lookup(skuName); ok && sku.VCPUs > 0 {
-		return fmt.Sprint(sku.VCPUs)
+		return strconv.Itoa(sku.VCPUs)
 	}
 	return ""
 }

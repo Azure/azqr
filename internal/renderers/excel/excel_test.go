@@ -143,7 +143,7 @@ func TestRenderExternalPlugins(t *testing.T) {
 			}
 
 			// Should not panic
-			renderExternalPlugins(f, tt.data, styles)
+			_ = renderExternalPlugins(f, tt.data, styles)
 
 			// Verify sheets were created for non-empty plugins
 			for _, result := range tt.data.PluginResults {
@@ -161,9 +161,9 @@ func TestRenderExternalPlugins(t *testing.T) {
 // Helper function for benchmarks
 func generateTable(rows, cols int) [][]string {
 	table := make([][]string, rows)
-	for i := 0; i < rows; i++ {
+	for i := range rows {
 		table[i] = make([]string, cols)
-		for j := 0; j < cols; j++ {
+		for j := range cols {
 			table[i][j] = fmt.Sprintf("Cell_%d_%d_WithSomeLongerText", i, j)
 		}
 	}
@@ -183,10 +183,10 @@ func BenchmarkRenderExternalPlugins(b *testing.B) {
 	}
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		f := excelize.NewFile()
 		styles, _ := createSharedStyles(f)
-		renderExternalPlugins(f, data, styles)
+		_ = renderExternalPlugins(f, data, styles)
 		_ = f.Close()
 	}
 }
@@ -196,10 +196,10 @@ func BenchmarkStreamSheet(b *testing.B) {
 	records := generateTable(1000, 10)
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		f := excelize.NewFile()
 		styles, _ := createSharedStyles(f)
-		streamSheet(f, "Sheet1", records, 0, styles)
+		_ = streamSheet(f, "Sheet1", records, 0, styles)
 		_ = f.Close()
 	}
 }
@@ -209,10 +209,10 @@ func BenchmarkStreamSheet_Large(b *testing.B) {
 	records := generateTable(5000, 15)
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		f := excelize.NewFile()
 		styles, _ := createSharedStyles(f)
-		streamSheet(f, "Sheet1", records, 0, styles)
+		_ = streamSheet(f, "Sheet1", records, 0, styles)
 		_ = f.Close()
 	}
 }
@@ -222,7 +222,7 @@ func BenchmarkComputeWidthsFromRecords(b *testing.B) {
 	rows := generateTable(5000, 15)
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		_ = computeWidthsFromRecords(rows, 1000)
 	}
 }
@@ -230,7 +230,7 @@ func BenchmarkComputeWidthsFromRecords(b *testing.B) {
 // BenchmarkCoordinateConversion benchmarks coordinate conversion overhead
 func BenchmarkCoordinateConversion(b *testing.B) {
 	b.Run("CoordinatesToCellName", func(b *testing.B) {
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			for row := 1; row <= 1000; row++ {
 				_, _ = excelize.CoordinatesToCellName(1, row)
 			}
@@ -238,10 +238,38 @@ func BenchmarkCoordinateConversion(b *testing.B) {
 	})
 
 	b.Run("StringFormatting", func(b *testing.B) {
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			for row := 1; row <= 1000; row++ {
 				_ = fmt.Sprintf("A%d", row)
 			}
 		}
 	})
+}
+
+func TestDataCell(t *testing.T) {
+	if c := dataCell(`https://x/"y`, 1, true); c.Formula != `HYPERLINK("https://x/""y","https://x/""y")` {
+		t.Errorf("quotes must be escaped, got formula %q", c.Formula)
+	}
+	if c := dataCell(`=1+1`, 1, true); c.Formula != "" || c.Value != "=1+1" {
+		t.Errorf("non-URL value must stay a plain value, got %+v", c)
+	}
+	if c := dataCell("https://x", 1, false); c.Formula != "" {
+		t.Errorf("non-hyperlink column must not get a formula, got %q", c.Formula)
+	}
+}
+
+func TestStreamSheetHandlesRaggedRows(t *testing.T) {
+	f := excelize.NewFile()
+	defer func() { _ = f.Close() }()
+	if _, err := f.NewSheet("S"); err != nil {
+		t.Fatal(err)
+	}
+	styles, err := createSharedStyles(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	records := [][]string{{"A", "B"}, {"1", "2", "extra"}, {"only"}}
+	if err := streamSheet(f, "S", records, 0, styles); err != nil {
+		t.Fatalf("streamSheet() error = %v", err)
+	}
 }

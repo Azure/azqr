@@ -5,6 +5,7 @@ package renderers
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/Azure/azqr/internal/findings"
@@ -13,6 +14,7 @@ import (
 )
 
 type (
+	// ReportData aggregates the results of a scan for rendering.
 	ReportData struct {
 		OutputFileName          string
 		Mask                    bool
@@ -30,9 +32,16 @@ type (
 		PluginResults           []*PluginResult                                   `json:"pluginResults,omitempty"`
 		Stages                  *models.StageConfigs                              `json:"-"`
 		Summary                 *findings.Summary                                 `json:"-"`
-		ScopeID                 string                                            `json:"-"`
+		// ScopeID is a hash of the discovered subscription IDs, used only to build the SARIF
+		// automation ID; it is overwritten with the session ID on export reload and is unrelated
+		// to store.Session.ScopeID (the session's declared-scan-scope identity).
+		ScopeID string `json:"-"`
+		// TenantID is the Azure AD tenant captured from the scan credential's token (the `tid`
+		// claim) during pipeline.InitializationStage, persisted to store.Session.TenantID.
+		TenantID string `json:"-"`
 
-		// Table caches - populated on first call, reused thereafter
+		// Table caches - populated on first call, reused thereafter. They are not synchronised:
+		// a ReportData must be rendered from a single goroutine at a time.
 		cachedImpactedTable                [][]string `json:"-"`
 		cachedCostTable                    [][]string `json:"-"`
 		cachedDefenderTable                [][]string `json:"-"`
@@ -52,13 +61,45 @@ type (
 		SheetName   string     // Name for Excel sheet
 		Description string     // Description of the data
 		Table       [][]string // Table data (first row is headers)
+		// Partial is true when the plugin hit errors and its results are incomplete.
+		Partial        bool
+		PartialReasons []string
 	}
 
+	// ResourceTypeCountResults wraps resource type counts for JSON output.
 	ResourceTypeCountResults struct {
 		ResourceType []models.ResourceTypeCount `json:"ResourceType"`
 	}
 )
 
+// PartialResultsSheetName is the name of the sheet or file listing plugins with incomplete results.
+const PartialResultsSheetName = "Partial Results"
+
+// PartialPluginResultsTable lists every plugin whose results are incomplete, one row per
+// reason. It returns nil when all plugins completed fully.
+func (rd *ReportData) PartialPluginResultsTable() [][]string {
+	var rows [][]string
+	seen := map[string]bool{}
+	for _, r := range rd.PluginResults {
+		if !r.Partial || seen[r.PluginName] {
+			continue
+		}
+		seen[r.PluginName] = true
+		reasons := r.PartialReasons
+		if len(reasons) == 0 {
+			reasons = []string{"unspecified error"}
+		}
+		for _, reason := range reasons {
+			rows = append(rows, []string{r.PluginName, reason})
+		}
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	return append([][]string{{"Plugin", "Reason"}}, rows...)
+}
+
+// ResourcesTable returns the discovered resources as table rows, header first.
 func (rd *ReportData) ResourcesTable() [][]string {
 	if rd.cachedResourcesTable != nil {
 		return rd.cachedResourcesTable
@@ -67,6 +108,7 @@ func (rd *ReportData) ResourcesTable() [][]string {
 	return rd.cachedResourcesTable
 }
 
+// ExcludedResourcesTable returns the excluded resources as table rows, header first.
 func (rd *ReportData) ExcludedResourcesTable() [][]string {
 	if rd.cachedExcludedResourcesTable != nil {
 		return rd.cachedExcludedResourcesTable
@@ -75,6 +117,7 @@ func (rd *ReportData) ExcludedResourcesTable() [][]string {
 	return rd.cachedExcludedResourcesTable
 }
 
+// ImpactedTable returns the impacted resources as table rows, header first.
 func (rd *ReportData) ImpactedTable() [][]string {
 	if rd.cachedImpactedTable != nil {
 		return rd.cachedImpactedTable
@@ -142,6 +185,7 @@ func (rd *ReportData) ImpactedTable() [][]string {
 	return rows
 }
 
+// CostTable returns the cost results as table rows, header first.
 func (rd *ReportData) CostTable() [][]string {
 	if rd.cachedCostTable != nil {
 		return rd.cachedCostTable
@@ -170,6 +214,7 @@ func (rd *ReportData) CostTable() [][]string {
 	return rows
 }
 
+// DefenderTable returns the Defender for Cloud plans as table rows, header first.
 func (rd *ReportData) DefenderTable() [][]string {
 	if rd.cachedDefenderTable != nil {
 		return rd.cachedDefenderTable
@@ -195,6 +240,7 @@ func (rd *ReportData) DefenderTable() [][]string {
 	return rows
 }
 
+// AdvisorTable returns the Azure Advisor recommendations as table rows, header first.
 func (rd *ReportData) AdvisorTable() [][]string {
 	if rd.cachedAdvisorTable != nil {
 		return rd.cachedAdvisorTable
@@ -297,6 +343,7 @@ func (rd *ReportData) ArcSQLTable() [][]string {
 	return rows
 }
 
+// RecommendationsTable returns the recommendations summary as table rows, header first.
 func (rd *ReportData) RecommendationsTable() [][]string {
 	if rd.cachedRecommendationsTable != nil {
 		return rd.cachedRecommendationsTable
@@ -345,7 +392,7 @@ func (rd *ReportData) RecommendationsTable() [][]string {
 
 		rows = append(rows, []string{
 			implemented,
-			fmt.Sprint(r.ImpactedResources),
+			strconv.Itoa(r.ImpactedResources),
 			"Azure Service",
 			r.Source,
 			categoryPart,
@@ -363,6 +410,7 @@ func (rd *ReportData) RecommendationsTable() [][]string {
 	return rows
 }
 
+// ResourceTypesTable returns the resource type counts as table rows, header first.
 func (rd *ReportData) ResourceTypesTable() [][]string {
 	if rd.cachedResourceTypesTable != nil {
 		return rd.cachedResourceTypesTable
@@ -387,6 +435,7 @@ func (rd *ReportData) ResourceTypesTable() [][]string {
 	return rows
 }
 
+// DefenderRecommendationsTable returns the Defender for Cloud recommendations as table rows, header first.
 func (rd *ReportData) DefenderRecommendationsTable() [][]string {
 	if rd.cachedDefenderRecommendationsTable != nil {
 		return rd.cachedDefenderRecommendationsTable
@@ -400,7 +449,7 @@ func (rd *ReportData) DefenderRecommendationsTable() [][]string {
 
 	for _, d := range rd.DefenderRecommendations {
 		row := []string{
-			MaskSubscriptionID(d.SubscriptionId, rd.Mask),
+			MaskSubscriptionID(d.SubscriptionID, rd.Mask),
 			d.SubscriptionName,
 			d.ResourceGroupName,
 			d.ResourceType,
@@ -411,7 +460,7 @@ func (rd *ReportData) DefenderRecommendationsTable() [][]string {
 			d.ActionDescription,
 			d.RemediationDescription,
 			d.AzPortalLink,
-			MaskSubscriptionIDInResourceID(d.ResourceId, rd.Mask),
+			MaskSubscriptionIDInResourceID(d.ResourceID, rd.Mask),
 		}
 		rows = append(rows, row)
 	}
@@ -436,6 +485,7 @@ func (rd *ReportData) ClearTableCache() {
 	rd.cachedExcludedResourcesTable = nil
 }
 
+// NewReportData returns an empty ReportData for the given output file, masking setting and stage configuration.
 func NewReportData(outputFile string, mask bool, stages *models.StageConfigs) ReportData {
 	return ReportData{
 		OutputFileName:          outputFile,
@@ -453,6 +503,7 @@ func NewReportData(outputFile string, mask bool, stages *models.StageConfigs) Re
 	}
 }
 
+// MaskSubscriptionID returns the subscription ID, or only its last 7 characters when mask is true; it returns an empty string for IDs shorter than 36 characters.
 func MaskSubscriptionID(subscriptionID string, mask bool) string {
 	if len(subscriptionID) < 36 {
 		return ""
@@ -466,6 +517,7 @@ func MaskSubscriptionID(subscriptionID string, mask bool) string {
 	return "xxxxxxxx-xxxx-xxxx-xxxx-xxxxx" + subscriptionID[29:]
 }
 
+// MaskSubscriptionIDInResourceID returns the resource ID with its subscription ID masked when mask is true; it returns an empty string for malformed resource IDs.
 func MaskSubscriptionIDInResourceID(resourceID string, mask bool) string {
 	// Resource IDs always start with /subscriptions/{36-char UUID}/...
 	// UUID occupies bytes [15:51]

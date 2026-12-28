@@ -1,3 +1,4 @@
+// Package helpers provides shared helpers for the integration tests.
 package helpers
 
 import (

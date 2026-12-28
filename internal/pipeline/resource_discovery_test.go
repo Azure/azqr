@@ -5,6 +5,7 @@ package pipeline
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -87,7 +88,7 @@ func TestExcelLimit_ErrorIncludesActualCount(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected non-nil error")
 	}
-	if !strings.Contains(err.Error(), fmt.Sprintf("%d", count)) {
+	if !strings.Contains(err.Error(), strconv.Itoa(count)) {
 		t.Errorf("error message should include the actual count %d, got: %s", count, err.Error())
 	}
 }

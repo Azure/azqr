@@ -14,6 +14,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -132,7 +133,7 @@ func parseMarkdown(md string) ([]expectedQuery, error) {
 	}
 
 	if len(queries) == 0 {
-		return nil, fmt.Errorf("no queries parsed from markdown — check the URL or the document format")
+		return nil, errors.New("no queries parsed from markdown — check the URL or the document format")
 	}
 	return queries, nil
 }
@@ -146,7 +147,7 @@ func resourceTypeFromKQL(heading, kql string) (string, error) {
 	}
 	m := typeExtractRe.FindStringSubmatch(kql)
 	if m == nil {
-		return "", fmt.Errorf("cannot extract resource type from KQL")
+		return "", errors.New("cannot extract resource type from KQL")
 	}
 	return m[1], nil
 }
@@ -154,7 +155,7 @@ func resourceTypeFromKQL(heading, kql string) (string, error) {
 // recommendation mirrors the relevant fields from a queries.yaml entry.
 type recommendation struct {
 	Description                string `yaml:"description"`
-	AprlGuid                   string `yaml:"aprlGuid"`
+	AprlGUID                   string `yaml:"aprlGuid"`
 	RecommendationResourceType string `yaml:"recommendationResourceType"`
 }
 
@@ -204,8 +205,8 @@ func main() {
 			if r.RecommendationResourceType != "" {
 				implemented[strings.ToLower(r.RecommendationResourceType)] = r
 			}
-			if r.AprlGuid != "" {
-				guidToDir[r.AprlGuid] = filepath.Dir(path)
+			if r.AprlGUID != "" {
+				guidToDir[r.AprlGUID] = filepath.Dir(path)
 			}
 		}
 		return nil
@@ -239,9 +240,9 @@ func main() {
 		sourceCell := mdCell(eq.kqlText)
 
 		targetCell := "*(not found)*"
-		if ok && rec.AprlGuid != "" {
-			if dir, exists := guidToDir[rec.AprlGuid]; exists {
-				kqlPath := filepath.Join(dir, "kql", rec.AprlGuid+".kql")
+		if ok && rec.AprlGUID != "" {
+			if dir, exists := guidToDir[rec.AprlGUID]; exists {
+				kqlPath := filepath.Join(dir, "kql", rec.AprlGUID+".kql")
 				if data, err := os.ReadFile(filepath.Clean(kqlPath)); err == nil { //nolint:gosec
 					targetCell = mdCell(string(data))
 				}

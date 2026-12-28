@@ -109,7 +109,7 @@ func TestRenderSheet(t *testing.T) {
 		f, styles := freshFile(t)
 		data := &renderers.ReportData{Stages: models.NewStageConfigs()} // no stage enabled
 
-		renderSheet(f, data, sheetConfig{stageName: stage, sheetName: sheet,
+		_ = renderSheet(f, data, sheetConfig{stageName: stage, sheetName: sheet,
 			tableFunc: staticTable(header)}, styles)
 
 		if hasSheet(f, sheet) {
@@ -121,7 +121,7 @@ func TestRenderSheet(t *testing.T) {
 		f, styles := freshFile(t)
 		data := &renderers.ReportData{Stages: stagesWithOnly(stage)}
 
-		renderSheet(f, data, sheetConfig{stageName: stage, sheetName: sheet,
+		_ = renderSheet(f, data, sheetConfig{stageName: stage, sheetName: sheet,
 			tableFunc: staticTable(header) /* no data rows */}, styles)
 
 		if !hasSheet(f, sheet) {
@@ -140,7 +140,7 @@ func TestRenderSheet(t *testing.T) {
 		f, styles := freshFile(t)
 		data := &renderers.ReportData{Stages: stagesWithOnly(stage)}
 
-		renderSheet(f, data, sheetConfig{stageName: stage, sheetName: sheet,
+		_ = renderSheet(f, data, sheetConfig{stageName: stage, sheetName: sheet,
 			tableFunc: staticTable(header,
 				[]string{"r1c1", "r1c2", "r1c3"},
 				[]string{"r2c1", "r2c2", "r2c3"},
@@ -163,7 +163,7 @@ func TestRenderSheet(t *testing.T) {
 		f, styles := freshFile(t)
 		data := &renderers.ReportData{Stages: stagesWithOnly(stage)}
 
-		renderSheet(f, data, sheetConfig{stageName: stage, sheetName: sheet,
+		_ = renderSheet(f, data, sheetConfig{stageName: stage, sheetName: sheet,
 			hyperlinkCol: hyperlinkCol,
 			tableFunc: staticTable(header,
 				[]string{"value", "https://example.com", "value"},
@@ -179,7 +179,7 @@ func TestRenderSheet(t *testing.T) {
 		f, styles := freshFile(t)
 		data := &renderers.ReportData{Stages: stagesWithOnly(stage)}
 
-		renderSheet(f, data, sheetConfig{stageName: stage, sheetName: sheet,
+		_ = renderSheet(f, data, sheetConfig{stageName: stage, sheetName: sheet,
 			hyperlinkCol: 0,
 			tableFunc: staticTable(header,
 				[]string{"https://example.com", "https://example.com", "val"},
@@ -198,7 +198,7 @@ func TestRenderSheet(t *testing.T) {
 		f, styles := freshFile(t)
 		data := &renderers.ReportData{Stages: stagesWithOnly(stage)}
 
-		renderSheet(f, data, sheetConfig{stageName: stage, sheetName: sheet,
+		_ = renderSheet(f, data, sheetConfig{stageName: stage, sheetName: sheet,
 			isFirstSheet: true,
 			tableFunc:    staticTable(header)}, styles)
 
@@ -214,7 +214,7 @@ func TestRenderSheet(t *testing.T) {
 		f, styles := freshFile(t)
 		data := &renderers.ReportData{Stages: stagesWithOnly(stage)}
 
-		renderSheet(f, data, sheetConfig{stageName: stage, sheetName: sheet,
+		_ = renderSheet(f, data, sheetConfig{stageName: stage, sheetName: sheet,
 			isFirstSheet: false,
 			tableFunc:    staticTable(header)}, styles)
 
@@ -240,7 +240,7 @@ func TestRenderSheet(t *testing.T) {
 func renderNamedSheet(f *excelize.File, data *renderers.ReportData, styles *StyleCache, sheetName string) {
 	for _, cfg := range builtinSheets(data) {
 		if cfg.sheetName == sheetName {
-			renderSheet(f, data, cfg, styles)
+			_ = renderSheet(f, data, cfg, styles)
 			return
 		}
 	}
@@ -466,7 +466,7 @@ func TestRenderDefenderRecommendations(t *testing.T) {
 		data := &renderers.ReportData{
 			Stages: stagesWithOnly(models.StageNameDefenderRecommendations),
 			DefenderRecommendations: []*models.DefenderRecommendation{
-				{SubscriptionId: testSubID, SubscriptionName: "Sub One"},
+				{SubscriptionID: testSubID, SubscriptionName: "Sub One"},
 			},
 		}
 		renderDefenderRecommendations(f, data, styles)
@@ -486,7 +486,7 @@ func TestRenderDefenderRecommendations(t *testing.T) {
 		data := &renderers.ReportData{
 			Stages: stagesWithOnly(models.StageNameDefenderRecommendations),
 			DefenderRecommendations: []*models.DefenderRecommendation{
-				{SubscriptionId: "sub-1", AzPortalLink: portalURL},
+				{SubscriptionID: "sub-1", AzPortalLink: portalURL},
 			},
 		}
 		renderDefenderRecommendations(f, data, styles)
@@ -606,8 +606,8 @@ func TestRenderRecommendations(t *testing.T) {
 						ResourceType:     "microsoft.compute/virtualmachines",
 						LearnMoreLink: []struct {
 							Name string `yaml:"name"`
-							Url  string `yaml:"url"`
-						}{{Name: "Read More", Url: learnURL}},
+							URL  string `yaml:"url"`
+						}{{Name: "Read More", URL: learnURL}},
 					},
 				},
 			},
@@ -767,7 +767,7 @@ func TestFullReport_AllSheetsPresent(t *testing.T) {
 			{SubscriptionID: testSubID, SubscriptionName: "Sub One", Name: "VMs", Tier: "Standard"},
 		},
 		DefenderRecommendations: []*models.DefenderRecommendation{
-			{SubscriptionId: testSubID, AzPortalLink: "https://portal.azure.com/rec"},
+			{SubscriptionID: testSubID, AzPortalLink: "https://portal.azure.com/rec"},
 		},
 		ResourceTypeCount: []*models.ResourceTypeCount{
 			{Subscription: "Sub One", ResourceType: "Microsoft.Compute/virtualMachines", Count: 1},

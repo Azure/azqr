@@ -130,10 +130,10 @@ func graphRecommendation(id, resourceType, recommendation, category, impact stri
 	}
 	result.LearnMoreLink = append(result.LearnMoreLink, struct {
 		Name string `yaml:"name"`
-		Url  string `yaml:"url"`
+		URL  string `yaml:"url"`
 	}{
 		Name: "Learn",
-		Url:  "https://example.test/learn",
+		URL:  "https://example.test/learn",
 	})
 	return result
 }
@@ -559,5 +559,23 @@ func TestFeatureFlagsCombinations(t *testing.T) {
 		if reportData.Stages.IsStageEnabled(models.StageNameGraph) != combo.azqr {
 			t.Errorf("Combination %d: ScanEnabled mismatch", i)
 		}
+	}
+}
+
+func TestPartialPluginResultsTable(t *testing.T) {
+	rd := &ReportData{PluginResults: []*PluginResult{
+		{PluginName: "ok", SheetName: "A", Table: [][]string{{"h"}}},
+		{PluginName: "cost", SheetName: "B", Partial: true, PartialReasons: []string{"r1", "r2"}},
+		{PluginName: "cost", SheetName: "C", Partial: true, PartialReasons: []string{"r1", "r2"}},
+	}}
+
+	got := rd.PartialPluginResultsTable()
+	want := [][]string{{"Plugin", "Reason"}, {"cost", "r1"}, {"cost", "r2"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("PartialPluginResultsTable() = %v, want %v", got, want)
+	}
+
+	if (&ReportData{PluginResults: rd.PluginResults[:1]}).PartialPluginResultsTable() != nil {
+		t.Error("expected nil table when no plugin is partial")
 	}
 }

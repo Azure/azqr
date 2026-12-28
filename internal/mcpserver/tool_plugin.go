@@ -26,7 +26,7 @@ func scanPluginHandler(pluginName string) func(context.Context, mcp.CallToolRequ
 
 		params := models.NewScanParamsForPlugins(args)
 		params.Xlsx = true
-		params.Json = true
+		params.JSON = true
 		params.OutputName = fmt.Sprintf("%s/azqr_%s_results", currentDir, pluginName)
 
 		// Apply plugin stage options if provided (e.g. target-regions for region-selection)

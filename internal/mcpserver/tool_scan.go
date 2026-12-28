@@ -24,7 +24,7 @@ func scanHandler(ctx context.Context, request mcp.CallToolRequest, args models.S
 
 	params := models.NewScanParamsWithDefaults(args)
 	params.Xlsx = true
-	params.Json = true
+	params.JSON = true
 	params.OutputName = currentDir + "/azqr_scan_results"
 
 	scanner := pipeline.Scanner{}

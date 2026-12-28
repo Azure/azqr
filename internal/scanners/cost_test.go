@@ -34,7 +34,7 @@ func TestCostScannerThrottling(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var attempts []time.Time
 		opts := az.NewDefaultClientOptions()
-		opts.PerRetryPolicies = []policy.Policy{&throttling.ThrottlingPolicy{CostLimiter: rate.NewLimiter(rate.Every(5*time.Second), 1)}}
+		opts.PerRetryPolicies = []policy.Policy{&throttling.Policy{CostLimiter: rate.NewLimiter(rate.Every(5*time.Second), 1)}}
 		opts.Transport = costScannerTransport(func(req *http.Request) (*http.Response, error) {
 			attempts = append(attempts, time.Now())
 			if req.Header.Get("ClientType") != "azqr" {
@@ -52,12 +52,12 @@ func TestCostScannerThrottling(t *testing.T) {
 		})
 		scanner := &CostScanner{}
 		if err := scanner.init(&models.ScannerConfig{
-			Ctx: context.Background(), Cred: costScannerCredential{}, ClientOptions: opts,
+			Cred: costScannerCredential{}, ClientOptions: opts,
 			SubscriptionID: "00000000-0000-0000-0000-000000000001", SubscriptionName: "test",
 		}); err != nil {
 			t.Fatal(err)
 		}
-		results, err := scanner.QueryCosts()
+		results, err := scanner.QueryCosts(context.Background())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -80,7 +80,7 @@ func TestCostScannerPagination(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var calls int
 		opts := az.NewDefaultClientOptions()
-		opts.PerRetryPolicies = []policy.Policy{&throttling.ThrottlingPolicy{CostLimiter: rate.NewLimiter(rate.Every(5*time.Second), 1)}}
+		opts.PerRetryPolicies = []policy.Policy{&throttling.Policy{CostLimiter: rate.NewLimiter(rate.Every(5*time.Second), 1)}}
 		opts.Transport = costScannerTransport(func(req *http.Request) (*http.Response, error) {
 			calls++
 			headers := http.Header{"Content-Type": []string{"application/json"}}
@@ -94,12 +94,12 @@ func TestCostScannerPagination(t *testing.T) {
 		})
 		scanner := &CostScanner{}
 		if err := scanner.init(&models.ScannerConfig{
-			Ctx: context.Background(), Cred: costScannerCredential{}, ClientOptions: opts,
+			Cred: costScannerCredential{}, ClientOptions: opts,
 			SubscriptionID: "00000000-0000-0000-0000-000000000001", SubscriptionName: "test",
 		}); err != nil {
 			t.Fatal(err)
 		}
-		results, err := scanner.QueryCosts()
+		results, err := scanner.QueryCosts(context.Background())
 		if err != nil {
 			t.Fatal(err)
 		}

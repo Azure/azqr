@@ -122,20 +122,12 @@ func computeScore(target, candidate SKU) float64 {
 
 	// vCPU match (weight 0.30)
 	if target.VCPUs > 0 {
-		lo, hi := float64(target.VCPUs), float64(candidate.VCPUs)
-		if lo > hi {
-			lo, hi = hi, lo
-		}
-		total += (lo / hi) * 0.30
+		total += minMaxRatio(float64(target.VCPUs), float64(candidate.VCPUs)) * 0.30
 	}
 
 	// Memory match (weight 0.25)
 	if target.MemoryGB > 0 {
-		lo, hi := target.MemoryGB, candidate.MemoryGB
-		if lo > hi {
-			lo, hi = hi, lo
-		}
-		total += (lo / hi) * 0.25
+		total += minMaxRatio(target.MemoryGB, candidate.MemoryGB) * 0.25
 	}
 
 	// Same base-model bonus (weight 0.15): same SKU series, different generation.
@@ -145,54 +137,17 @@ func computeScore(target, candidate SKU) float64 {
 		total += 0.15
 	}
 
-	// Cross-family scoring: different families draw from independent capacity pools,
-	// making them more useful alternatives when the target family is constrained.
-	// Same-family candidates are penalized (-0.10) since they face the same capacity limits.
-	// Cross-family bonus: 0.10 base, reduced by 0.02 per generation behind the target, floor 0.0.
-	if target.Family != "" && target.Family == candidate.Family {
-		total -= 0.10
-	} else {
-		diff := extractVersion(target.Name) - extractVersion(candidate.Name)
-		if diff < 0 {
-			diff = 0
-		}
-		bonus := 0.10 - float64(diff)*0.02
-		if bonus > 0 {
-			total += bonus
-		}
-	}
+	total += scoreFamily(target, candidate)
 
 	// Version proximity (weight 0.05).
 	total += scoreVersion(extractVersion(target.Name), extractVersion(candidate.Name))
 
-	// GPU count match (weight 0.15)
-	if target.GPUCount > 0 {
-		if candidate.GPUCount >= target.GPUCount {
-			total += 0.15
-		} else if candidate.GPUCount > 0 {
-			total += (candidate.GPUCount / target.GPUCount) * 0.15
-		}
-
-		// GPU workload class bonus (weight 0.20): NV=visualization, NC=compute, ND=distributed.
-		// Weighted higher than memory because GPU VM sizing is driven by partition count/workload
-		// type, not raw RAM — a same-class candidate is always preferable regardless of memory gap.
-		targetCat := extractGPUCategory(target.Name)
-		candidateCat := extractGPUCategory(candidate.Name)
-		if targetCat != "" && targetCat == candidateCat {
-			total += 0.20
-		}
-	} else {
-		total += 0.10 // non-GPU workload flat bonus
-	}
+	total += scoreGPU(target, candidate)
 
 	// Data disk match (weight 0.05)
 	if target.MaxDataDisks > 0 {
-		lo, hi := float64(target.MaxDataDisks), float64(candidate.MaxDataDisks)
-		if lo > hi {
-			lo, hi = hi, lo
-		}
-		if hi > 0 {
-			total += (lo / hi) * 0.05
+		if hi := math.Max(float64(target.MaxDataDisks), float64(candidate.MaxDataDisks)); hi > 0 {
+			total += minMaxRatio(float64(target.MaxDataDisks), float64(candidate.MaxDataDisks)) * 0.05
 		}
 	} else {
 		total += 0.05
@@ -207,6 +162,59 @@ func computeScore(target, candidate SKU) float64 {
 		total = 1.0
 	}
 	return round3(total)
+}
+
+// minMaxRatio returns min(a, b) / max(a, b).
+func minMaxRatio(a, b float64) float64 {
+	lo, hi := a, b
+	if lo > hi {
+		lo, hi = hi, lo
+	}
+	return lo / hi
+}
+
+// scoreFamily returns the cross-family scoring component.
+//
+// Different families draw from independent capacity pools, making them more useful alternatives
+// when the target family is constrained. Same-family candidates are penalized (-0.10) since they
+// face the same capacity limits. Cross-family bonus: 0.10 base, reduced by 0.02 per generation
+// behind the target, floor 0.0.
+func scoreFamily(target, candidate SKU) float64 {
+	if target.Family != "" && target.Family == candidate.Family {
+		return -0.10
+	}
+	diff := extractVersion(target.Name) - extractVersion(candidate.Name)
+	if diff < 0 {
+		diff = 0
+	}
+	if bonus := 0.10 - float64(diff)*0.02; bonus > 0 {
+		return bonus
+	}
+	return 0
+}
+
+// scoreGPU returns the GPU count and workload class component (flat 0.10 for non-GPU workloads).
+func scoreGPU(target, candidate SKU) float64 {
+	if target.GPUCount <= 0 {
+		return 0.10 // non-GPU workload flat bonus
+	}
+
+	var score float64
+	// GPU count match (weight 0.15)
+	if candidate.GPUCount >= target.GPUCount {
+		score += 0.15
+	} else if candidate.GPUCount > 0 {
+		score += (candidate.GPUCount / target.GPUCount) * 0.15
+	}
+
+	// GPU workload class bonus (weight 0.20): NV=visualization, NC=compute, ND=distributed.
+	// Weighted higher than memory because GPU VM sizing is driven by partition count/workload
+	// type, not raw RAM — a same-class candidate is always preferable regardless of memory gap.
+	targetCat := extractGPUCategory(target.Name)
+	if targetCat != "" && targetCat == extractGPUCategory(candidate.Name) {
+		score += 0.20
+	}
+	return score
 }
 
 // scoreVersion returns a version-proximity score (0.0–0.05).
@@ -231,4 +239,3 @@ func scoreVersion(targetVer, candidateVer int) float64 {
 func round3(v float64) float64 {
 	return math.Round(v*1000) / 1000
 }
-

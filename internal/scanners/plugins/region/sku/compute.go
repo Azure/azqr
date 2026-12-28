@@ -26,9 +26,11 @@ type vmSizeItem struct {
 // subscription — absent entries are treated as unavailable.
 type VMProvider struct{}
 
+// ResourceType returns the resource type handled by the provider.
 func (VMProvider) ResourceType() string { return "microsoft.compute/virtualmachines" }
 
-func (VMProvider) FetchSKUs(ctx context.Context, subID, region string, client *az.HttpClient) (map[string]types.SKUAvailability, error) {
+// FetchSKUs returns the VM size availability in the region.
+func (VMProvider) FetchSKUs(ctx context.Context, subID, region string, client *az.HTTPClient) (map[string]types.SKUAvailability, error) {
 	return fetchVMSizes(ctx, subID, region, client)
 }
 
@@ -38,15 +40,17 @@ func (VMProvider) FetchSKUs(ctx context.Context, subID, region string, client *a
 // are the same VM size names.
 type VMSSProvider struct{}
 
+// ResourceType returns the resource type handled by the provider.
 func (VMSSProvider) ResourceType() string { return "microsoft.compute/virtualmachinescalesets" }
 
-func (VMSSProvider) FetchSKUs(ctx context.Context, subID, region string, client *az.HttpClient) (map[string]types.SKUAvailability, error) {
+// FetchSKUs returns the VM size availability in the region.
+func (VMSSProvider) FetchSKUs(ctx context.Context, subID, region string, client *az.HTTPClient) (map[string]types.SKUAvailability, error) {
 	return fetchVMSizes(ctx, subID, region, client)
 }
 
 // fetchVMSizes fetches available VM sizes for a region via the per-region vmSizes endpoint.
 // The endpoint lists only sizes deployable in the region for this subscription.
-func fetchVMSizes(ctx context.Context, subID, region string, client *az.HttpClient) (map[string]types.SKUAvailability, error) {
+func fetchVMSizes(ctx context.Context, subID, region string, client *az.HTTPClient) (map[string]types.SKUAvailability, error) {
 	url := fmt.Sprintf(
 		"https://management.azure.com/subscriptions/%s/providers/Microsoft.Compute/locations/%s/vmSizes?api-version=2023-03-01",
 		subID, region,
@@ -64,20 +68,22 @@ func fetchVMSizes(ctx context.Context, subID, region string, client *az.HttpClie
 // diskSKUItem is one item from the Compute SKUs endpoint (filtered to a region).
 // Unlike vmSizes, this endpoint includes restrictions and capabilities.
 type diskSKUItem struct {
-	ResourceType string           `json:"resourceType"`
-	Name         string           `json:"name"`
-	Tier         string           `json:"tier"`
-	Restrictions []SKURestriction `json:"restrictions"`
-	Capabilities []SKUCapability  `json:"capabilities"`
+	ResourceType string        `json:"resourceType"`
+	Name         string        `json:"name"`
+	Tier         string        `json:"tier"`
+	Restrictions []Restriction `json:"restrictions"`
+	Capabilities []Capability  `json:"capabilities"`
 }
 
 // DiskProvider checks Managed Disk SKU availability via the global Compute SKUs
 // endpoint filtered to a specific region.
 type DiskProvider struct{}
 
+// ResourceType returns the resource type handled by the provider.
 func (DiskProvider) ResourceType() string { return "microsoft.compute/disks" }
 
-func (DiskProvider) FetchSKUs(ctx context.Context, subID, region string, client *az.HttpClient) (map[string]types.SKUAvailability, error) {
+// FetchSKUs returns the managed disk SKU availability in the region.
+func (DiskProvider) FetchSKUs(ctx context.Context, subID, region string, client *az.HTTPClient) (map[string]types.SKUAvailability, error) {
 	// The $filter parameter pre-filters the global list to the requested region,
 	// so every returned item applies to this region.
 	url := fmt.Sprintf(

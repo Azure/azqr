@@ -16,11 +16,11 @@ import (
 // storageSKUItem is one item from the Storage SKUs global-list endpoint.
 // The endpoint is not per-region; each item carries a locations[] list.
 type storageSKUItem struct {
-	Name         string           `json:"name"`
-	Tier         string           `json:"tier"`
-	Locations    []string         `json:"locations"`
-	Restrictions []SKURestriction `json:"restrictions"`
-	Capabilities []SKUCapability  `json:"capabilities"`
+	Name         string        `json:"name"`
+	Tier         string        `json:"tier"`
+	Locations    []string      `json:"locations"`
+	Restrictions []Restriction `json:"restrictions"`
+	Capabilities []Capability  `json:"capabilities"`
 }
 
 // StorageProvider checks Storage Account SKU availability.
@@ -28,9 +28,11 @@ type storageSKUItem struct {
 // requested region by checking item.Locations.
 type StorageProvider struct{}
 
+// ResourceType returns the resource type handled by the provider.
 func (StorageProvider) ResourceType() string { return "microsoft.storage/storageaccounts" }
 
-func (StorageProvider) FetchSKUs(ctx context.Context, subID, region string, client *az.HttpClient) (map[string]types.SKUAvailability, error) {
+// FetchSKUs returns the storage account SKU availability in the region.
+func (StorageProvider) FetchSKUs(ctx context.Context, subID, region string, client *az.HTTPClient) (map[string]types.SKUAvailability, error) {
 	endpoint := "https://management.azure.com/subscriptions/" + subID + "/providers/Microsoft.Storage/skus?api-version=2023-01-01"
 	target := types.NormalizeRegionName(region)
 
@@ -78,7 +80,7 @@ var (
 
 // storageSKUsOnce fetches the region-independent Storage SKU list once per subscription.
 // Failures are not cached.
-func storageSKUsOnce(ctx context.Context, subID, endpoint string, client *az.HttpClient) ([]storageSKUItem, error) {
+func storageSKUsOnce(ctx context.Context, subID, endpoint string, client *az.HTTPClient) ([]storageSKUItem, error) {
 	storageSKUMu.Lock()
 	items, ok := storageSKUItems[subID]
 	storageSKUMu.Unlock()

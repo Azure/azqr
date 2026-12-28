@@ -3,6 +3,7 @@
 
 //go:build !debug
 
+// Package profiling provides optional CPU, memory and trace profiling.
 package profiling
 
 // Profiler is a no-op implementation when profiling is disabled
@@ -14,7 +15,7 @@ func NewProfiler() *Profiler {
 }
 
 // StartCPUProfile is a no-op
-func (p *Profiler) StartCPUProfile(filename string) error {
+func (p *Profiler) StartCPUProfile(_ string) error {
 	return nil
 }
 
@@ -22,7 +23,7 @@ func (p *Profiler) StartCPUProfile(filename string) error {
 func (p *Profiler) StopCPUProfile() {}
 
 // SetMemoryProfile is a no-op
-func (p *Profiler) SetMemoryProfile(filename string) {}
+func (p *Profiler) SetMemoryProfile(_ string) {}
 
 // WriteMemoryProfile is a no-op
 func (p *Profiler) WriteMemoryProfile() error {
@@ -30,7 +31,7 @@ func (p *Profiler) WriteMemoryProfile() error {
 }
 
 // StartTrace is a no-op
-func (p *Profiler) StartTrace(filename string) error {
+func (p *Profiler) StartTrace(_ string) error {
 	return nil
 }
 

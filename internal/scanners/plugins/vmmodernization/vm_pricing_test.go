@@ -24,22 +24,22 @@ import (
 // (not reusable directly since that type is unexported in another package).
 type vmPricingMockCredential struct{}
 
-func (vmPricingMockCredential) GetToken(ctx context.Context, opts policy.TokenRequestOptions) (azcore.AccessToken, error) {
+func (vmPricingMockCredential) GetToken(_ context.Context, _ policy.TokenRequestOptions) (azcore.AccessToken, error) {
 	return azcore.AccessToken{Token: "test-token", ExpiresOn: time.Now().Add(1 * time.Hour)}, nil
 }
 
-// testVMHttpClient builds an az.HttpClient whose transport points at the
+// testVMHttpClient builds an az.HTTPClient whose transport points at the
 // given httptest server, following the fake-transport test seam already
-// proven in internal/az/http_client_test.go (HttpClientOptions.Transport).
-func testVMHttpClient(server *httptest.Server) *az.HttpClient {
-	opts := &az.HttpClientOptions{
+// proven in internal/az/http_client_test.go (HTTPClientOptions.Transport).
+func testVMHttpClient(server *httptest.Server) *az.HTTPClient {
+	opts := &az.HTTPClientOptions{
 		Timeout:          5 * time.Second,
 		MaxRetries:       1,
 		OperationTimeout: 10 * time.Second,
 		Scope:            "https://management.azure.com/.default",
 		Transport:        server.Client(),
 	}
-	return az.NewHttpClient(vmPricingMockCredential{}, opts)
+	return az.NewHTTPClient(vmPricingMockCredential{}, opts)
 }
 
 func retailResponseJSON(t *testing.T, items []vmRetailPriceItem) []byte {
@@ -146,7 +146,7 @@ func TestCollectVMPrices_CachesPerPair(t *testing.T) {
 	t.Setenv("AZURE_CLOUD", "")
 
 	var callCount int32
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		atomic.AddInt32(&callCount, 1)
 		item := vmRetailPriceItem{
 			ArmSkuName: "Standard_D2s_v3", ArmRegionName: "westeurope", RetailPrice: 0.096,
@@ -188,8 +188,8 @@ func TestCollectVMPrices_BatchesAcrossManyPairs(t *testing.T) {
 		atomic.AddInt32(&callCount, 1)
 		cur := atomic.AddInt32(&inFlight, 1)
 		for {
-			max := atomic.LoadInt32(&maxConcurrent)
-			if cur <= max || atomic.CompareAndSwapInt32(&maxConcurrent, max, cur) {
+			prev := atomic.LoadInt32(&maxConcurrent)
+			if cur <= prev || atomic.CompareAndSwapInt32(&maxConcurrent, prev, cur) {
 				break
 			}
 		}
@@ -204,7 +204,7 @@ func TestCollectVMPrices_BatchesAcrossManyPairs(t *testing.T) {
 		_ = filter // request content is not fixture-decoded; response below covers all pairs
 
 		var items []vmRetailPriceItem
-		for i := 0; i < uniquePairs; i++ {
+		for i := range uniquePairs {
 			items = append(items, vmRetailPriceItem{
 				ArmSkuName: fmt.Sprintf("Standard_Sku%d", i), ArmRegionName: "westeurope", RetailPrice: 0.1,
 				Type: "Consumption", SkuName: fmt.Sprintf("Sku%d", i), ProductName: "Virtual Machines Series",
@@ -219,7 +219,7 @@ func TestCollectVMPrices_BatchesAcrossManyPairs(t *testing.T) {
 	withVMRetailPricesURL(t, server)
 	client := testVMHttpClient(server)
 	var pairs []skuRegionPair
-	for i := 0; i < uniquePairs; i++ {
+	for i := range uniquePairs {
 		pairs = append(pairs, skuRegionPair{ArmSkuName: fmt.Sprintf("Standard_Sku%d", i), ArmRegionName: "westeurope"})
 	}
 
@@ -244,7 +244,7 @@ func TestCollectVMPrices_SuppressedOnExemptCloud(t *testing.T) {
 	t.Setenv("AZURE_CLOUD", "AzureGovernment")
 
 	var callCount int32
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		atomic.AddInt32(&callCount, 1)
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -268,7 +268,7 @@ func TestCollectVMPrices_NoPairsNoHTTPCall(t *testing.T) {
 	t.Setenv("AZURE_CLOUD", "")
 
 	var callCount int32
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		atomic.AddInt32(&callCount, 1)
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -324,7 +324,7 @@ func TestSelectCanonicalPrice_LegacySeriesRows(t *testing.T) {
 func TestCollectVMPrices_CaseInsensitiveSKUMatch(t *testing.T) {
 	t.Setenv("AZURE_CLOUD", "")
 
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		item := vmRetailPriceItem{
 			ArmSkuName: "Standard_E4as_v5", ArmRegionName: "westeurope", RetailPrice: 0.3,
 			Type: "Consumption", SkuName: "E4as v5", ProductName: "Virtual Machines Easv5 Series",

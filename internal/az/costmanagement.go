@@ -26,7 +26,7 @@ const costManagementAPIVersion = "2021-10-01"
 // same approach instead of mixing a typed SDK call with a raw HTTP fallback.
 //
 // pageFn is invoked once per non-empty page; return an error from pageFn to stop early.
-func QueryCostManagementPages(ctx context.Context, httpClient *HttpClient, scope string, definition armcostmanagement.QueryDefinition, pageFn func(*armcostmanagement.QueryProperties) error) error {
+func QueryCostManagementPages(ctx context.Context, httpClient *HTTPClient, scope string, definition armcostmanagement.QueryDefinition, pageFn func(*armcostmanagement.QueryProperties) error) error {
 	bodyBytes, err := json.Marshal(definition)
 	if err != nil {
 		return fmt.Errorf("failed to marshal Cost Management query definition: %w", err)
