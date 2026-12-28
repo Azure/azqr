@@ -327,15 +327,6 @@ func renderExternalPlugins(f *excelize.File, data *renderers.ReportData, styles 
 		return nil
 	}
 
-	if partial := data.PartialPluginResultsTable(); partial != nil {
-		if _, err := f.NewSheet(renderers.PartialResultsSheetName); err != nil {
-			return fmt.Errorf("failed to create %s sheet: %w", renderers.PartialResultsSheetName, err)
-		}
-		if err := streamSheet(f, renderers.PartialResultsSheetName, partial, 0, styles); err != nil {
-			return err
-		}
-	}
-
 	for _, result := range data.PluginResults {
 		if len(result.Table) == 0 {
 			continue
@@ -352,6 +343,15 @@ func renderExternalPlugins(f *excelize.File, data *renderers.ReportData, styles 
 		}
 
 		if err := streamSheet(f, result.SheetName, result.Table, 0, styles); err != nil {
+			return err
+		}
+	}
+
+	if partial := data.PartialPluginResultsTable(); partial != nil {
+		if _, err := f.NewSheet(renderers.PartialResultsSheetName); err != nil {
+			return fmt.Errorf("failed to create %s sheet: %w", renderers.PartialResultsSheetName, err)
+		}
+		if err := streamSheet(f, renderers.PartialResultsSheetName, partial, 0, styles); err != nil {
 			return err
 		}
 	}

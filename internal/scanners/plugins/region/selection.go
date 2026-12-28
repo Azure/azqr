@@ -847,9 +847,10 @@ func (s *Scanner) collectAllResources(ctx context.Context, cred azcore.TokenCred
 	if params != nil {
 		filters = params.Filters
 	}
-	resources, err := resourceScanner.GetAllResources(ctx, cred, subscriptions, filters)
-	if err != nil {
-		plugins.ReportPartial(ctx, "resource discovery failed: %v", err)
+	// The second return value is the list of service-excluded resources, not an error.
+	resources, _ := resourceScanner.GetAllResources(ctx, cred, subscriptions, filters)
+	if resources == nil {
+		plugins.ReportPartial(ctx, "resource discovery failed: no resources returned from Azure Resource Graph (see logs for details)")
 	}
 	return resources, nil
 }
