@@ -25,6 +25,13 @@ var pluginsCmd = &cobra.Command{
 	Args:  cobra.NoArgs,
 }
 
+func pluginTypeName(t plugins.PluginType) string {
+	if t == plugins.PluginTypeInternal {
+		return "internal"
+	}
+	return "yaml"
+}
+
 var pluginsListCmd = &cobra.Command{
 	Use:          "list",
 	Short:        "List all registered plugins",
@@ -45,17 +52,10 @@ var pluginsListCmd = &cobra.Command{
 		_, _ = fmt.Fprintln(w, "----\t-------\t----\t-----------")
 
 		for _, p := range pluginList {
-			pluginType := "yaml"
-			switch p.Metadata.Type {
-			case plugins.PluginTypeInternal:
-				pluginType = "internal"
-			case plugins.PluginTypeYaml:
-				pluginType = "yaml"
-			}
 			_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\n",
 				p.Metadata.Name,
 				p.Metadata.Version,
-				pluginType,
+				pluginTypeName(p.Metadata.Type),
 				p.Metadata.Description,
 			)
 		}
@@ -83,14 +83,7 @@ var pluginsInfoCmd = &cobra.Command{
 		fmt.Printf("Version: %s\n", plugin.Metadata.Version)
 		fmt.Printf("Description: %s\n", plugin.Metadata.Description)
 
-		pluginType := "yaml"
-		switch plugin.Metadata.Type {
-		case plugins.PluginTypeInternal:
-			pluginType = "internal"
-		case plugins.PluginTypeYaml:
-			pluginType = "yaml"
-		}
-		fmt.Printf("Type: %s\n", pluginType)
+		fmt.Printf("Type: %s\n", pluginTypeName(plugin.Metadata.Type))
 
 		if plugin.Metadata.Author != "" {
 			fmt.Printf("Author: %s\n", plugin.Metadata.Author)
@@ -102,11 +95,9 @@ var pluginsInfoCmd = &cobra.Command{
 			fmt.Printf("Command Path: %s\n", plugin.Metadata.CommandPath)
 		}
 
-		// Show YAML plugin recommendations
 		if len(plugin.YamlRecommendations) > 0 {
 			fmt.Printf("\nYAML Plugin Information:\n")
 			fmt.Printf("  Recommendations: %d\n", len(plugin.YamlRecommendations))
-			// Collect unique resource types
 			resourceTypeSet := make(map[string]bool)
 			for _, rec := range plugin.YamlRecommendations {
 				resourceTypeSet[rec.ResourceType] = true
@@ -118,7 +109,6 @@ var pluginsInfoCmd = &cobra.Command{
 			fmt.Printf("  Resource Types: %v\n", resourceTypes)
 		}
 
-		// Show internal plugin scanner info
 		if plugin.InternalScanner != nil {
 			fmt.Printf("\nInternal Plugin Information:\n")
 			fmt.Printf("  Scanner available\n")

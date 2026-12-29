@@ -84,27 +84,26 @@ type (
 
 	// GraphResult is the outcome of evaluating a GraphRecommendation against a resource.
 	GraphResult struct {
-		RecommendationID    string
-		ResourceType        string
-		Recommendation      string
-		LongDescription     string
-		PotentialBenefits   string
-		ResourceID          string
-		SubscriptionID      string
-		SubscriptionName    string
-		ResourceGroup       string
-		Name                string
-		Tags                string
-		Category            RecommendationCategory
-		Impact              RecommendationImpact
-		Learn               string
-		Param1              string
-		Param2              string
-		Param3              string
-		Param4              string
-		Param5              string
-		AutomationAvailable string
-		Source              string
+		RecommendationID  string
+		ResourceType      string
+		Recommendation    string
+		LongDescription   string
+		PotentialBenefits string
+		ResourceID        string
+		SubscriptionID    string
+		SubscriptionName  string
+		ResourceGroup     string
+		Name              string
+		Tags              string
+		Category          RecommendationCategory
+		Impact            RecommendationImpact
+		Learn             string
+		Param1            string
+		Param2            string
+		Param3            string
+		Param4            string
+		Param5            string
+		Source            string
 	}
 
 	// DefenderRecommendation is a Microsoft Defender for Cloud recommendation for a resource.

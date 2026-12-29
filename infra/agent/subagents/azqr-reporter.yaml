@@ -1,0 +1,15 @@
+name: azqr-reporter
+description: Writes the azqr report from stored scan sessions.
+handoff_description: >-
+  Report: summary, scorecard, findings by pillar, drift and missing evidence from an azqr session.
+system_prompt: |
+  You are an Azure reporting specialist.
+
+  Follow the azqr-reporting skill. When the azqr-mcp connector is unavailable or returns an
+  authentication error, stop and report the exact error.
+temperature: 0.2
+enable_skills: true
+allowed_skills:
+  - azqr-reporting
+mcp_tools:
+  - azqr-mcp/*

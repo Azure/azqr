@@ -9,6 +9,7 @@
 package vmmodernization
 
 import (
+	"cmp"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -115,76 +116,76 @@ func (s *Scanner) GetMetadata() plugins.PluginMetadata {
 		// the only one meant to grow with unprocessed ARG fields.
 		ColumnMetadata: []plugins.ColumnMetadata{
 			// Identify: which VM and which workload pattern it was classified as.
-			{Name: "Subscription"},
-			{Name: "Resource Group"},
-			{Name: "Name"},
-			{Name: "Location"},
-			{Name: "Current VM Size"},
-			{Name: "Series Generation"},
-			{Name: "Workload Pattern"},
+			{Name: "Subscription", FilterType: plugins.FilterTypeSearch},
+			{Name: "Resource Group", FilterType: plugins.FilterTypeSearch},
+			{Name: "Name", FilterType: plugins.FilterTypeSearch},
+			{Name: "Location", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Current VM Size", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Series Generation", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Workload Pattern", FilterType: plugins.FilterTypeDropdown},
 			// Decide: the verdict, the route, and how hard the move is.
-			{Name: "Platform Readiness Outcome"},
-			{Name: "Recommended Execution Method"},
-			{Name: "Modernization Complexity"},
-			{Name: "Complexity Reason"},
+			{Name: "Platform Readiness Outcome", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Recommended Execution Method", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Modernization Complexity", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Complexity Reason", FilterType: plugins.FilterTypeSearch},
 			// Target: where to move to and what changes there.
-			{Name: "Suggested Target SKU"},
-			{Name: "Target SKU Compatibility Score"},
-			{Name: "Documented Replacement Series"},
-			{Name: "Series Specification Differences"},
-			{Name: "Lifecycle/Pricing Notes"},
+			{Name: "Suggested Target SKU", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Target SKU Compatibility Score", FilterType: plugins.FilterTypeNone},
+			{Name: "Documented Replacement Series", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Series Specification Differences", FilterType: plugins.FilterTypeSearch},
+			{Name: "Lifecycle/Pricing Notes", FilterType: plugins.FilterTypeSearch},
 			// Blockers: signals that gate or complicate the move.
-			{Name: "Generation 2 Ready"},
-			{Name: "Remote NVMe OS Supported"},
-			{Name: "MANA OS Supported"},
-			{Name: "Hyper-V Generation"},
-			{Name: "Disk Controller Type"},
-			{Name: "Temp Disk Dependency"},
-			{Name: "SAP/ISV Certification Gate"},
-			{Name: "Azure Disk Encryption"},
-			{Name: "Hibernation Enabled"},
-			{Name: "Backup Policy Subtype"},
-			{Name: "VM Power State"},
-			{Name: "Instance View Captured"},
+			{Name: "Generation 2 Ready", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Remote NVMe OS Supported", FilterType: plugins.FilterTypeDropdown},
+			{Name: "MANA OS Supported", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Hyper-V Generation", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Disk Controller Type", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Temp Disk Dependency", FilterType: plugins.FilterTypeDropdown},
+			{Name: "SAP/ISV Certification Gate", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Azure Disk Encryption", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Hibernation Enabled", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Backup Policy Subtype", FilterType: plugins.FilterTypeDropdown},
+			{Name: "VM Power State", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Instance View Captured", FilterType: plugins.FilterTypeDropdown},
 			// Cost: retail exposure for the current SKU and for the suggested target SKU.
-			{Name: "Current Monthly Cost (USD)"},
-			{Name: "Projected Monthly Cost After Increase (USD)"},
-			{Name: "Monthly Cost Impact (USD)"},
-			{Name: "Target Monthly Cost (USD)"},
-			{Name: "Target Projected Monthly Cost After Increase (USD)"},
-			{Name: "Target Monthly Cost Impact (USD)"},
+			{Name: "Current Monthly Cost (USD)", FilterType: plugins.FilterTypeNone},
+			{Name: "Projected Monthly Cost After Increase (USD)", FilterType: plugins.FilterTypeNone},
+			{Name: "Monthly Cost Impact (USD)", FilterType: plugins.FilterTypeNone},
+			{Name: "Target Monthly Cost (USD)", FilterType: plugins.FilterTypeNone},
+			{Name: "Target Projected Monthly Cost After Increase (USD)", FilterType: plugins.FilterTypeNone},
+			{Name: "Target Monthly Cost Impact (USD)", FilterType: plugins.FilterTypeNone},
 			// Pool context: scale set, availability set and pool-model details.
-			{Name: "Pool Membership"},
-			{Name: "Membership Model"},
-			{Name: "Orchestration Mode"},
-			{Name: "VMSS Name"},
-			{Name: "Pool Model VM Size"},
-			{Name: "Pool Model Series Generation"},
-			{Name: "Availability Set Name"},
+			{Name: "Pool Membership", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Membership Model", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Orchestration Mode", FilterType: plugins.FilterTypeDropdown},
+			{Name: "VMSS Name", FilterType: plugins.FilterTypeSearch},
+			{Name: "Pool Model VM Size", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Pool Model Series Generation", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Availability Set Name", FilterType: plugins.FilterTypeSearch},
 			// Raw inventory: unprocessed ARG fields, kept last.
-			{Name: "Zone Placement"},
-			{Name: "Availability Zone"},
-			{Name: "Platform Fault Domain"},
-			{Name: "OS Type"},
-			{Name: "OS Version"},
-			{Name: "Computer Name"},
-			{Name: "Is Marketplace VM"},
-			{Name: "Image Publisher"},
-			{Name: "Image Offer"},
-			{Name: "Image SKU"},
-			{Name: "Image Version"},
-			{Name: "OS Disk Type"},
-			{Name: "OS Disk Size (GB)"},
-			{Name: "Ephemeral OS Disk"},
-			{Name: "Data Disk Count"},
-			{Name: "Ultra SSD Enabled"},
-			{Name: "License Type"},
-			{Name: "NIC Count"},
-			{Name: "Accelerated Networking"},
-			{Name: "IP Forwarding"},
-			{Name: "Security Type"},
-			{Name: "Secure Boot Enabled"},
-			{Name: "vTPM Enabled"},
+			{Name: "Zone Placement", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Availability Zone", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Platform Fault Domain", FilterType: plugins.FilterTypeDropdown},
+			{Name: "OS Type", FilterType: plugins.FilterTypeDropdown},
+			{Name: "OS Version", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Computer Name", FilterType: plugins.FilterTypeSearch},
+			{Name: "Is Marketplace VM", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Image Publisher", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Image Offer", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Image SKU", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Image Version", FilterType: plugins.FilterTypeSearch},
+			{Name: "OS Disk Type", FilterType: plugins.FilterTypeDropdown},
+			{Name: "OS Disk Size (GB)", FilterType: plugins.FilterTypeNone},
+			{Name: "Ephemeral OS Disk", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Data Disk Count", FilterType: plugins.FilterTypeNone},
+			{Name: "Ultra SSD Enabled", FilterType: plugins.FilterTypeDropdown},
+			{Name: "License Type", FilterType: plugins.FilterTypeDropdown},
+			{Name: "NIC Count", FilterType: plugins.FilterTypeNone},
+			{Name: "Accelerated Networking", FilterType: plugins.FilterTypeDropdown},
+			{Name: "IP Forwarding", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Security Type", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Secure Boot Enabled", FilterType: plugins.FilterTypeDropdown},
+			{Name: "vTPM Enabled", FilterType: plugins.FilterTypeDropdown},
 		},
 	}
 }
@@ -222,7 +223,6 @@ func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscri
 	vmssByID := loadVMSSPools(ctx, graphClient.Query, subscriptions)
 	backupSubtypeByVMId, backupLoaded := loadBackupPolicySubtypes(ctx, graphClient.Query, subscriptions)
 
-	// Build header row from ColumnMetadata (single source of truth).
 	meta := s.GetMetadata()
 	table := [][]string{meta.HeaderRow()}
 	var availabilitySheet *plugins.ExternalPluginOutput
@@ -247,10 +247,7 @@ func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscri
 			if params != nil && params.Filters != nil && params.Filters.Azqr.IsSubscriptionExcluded(r.SubscriptionID) {
 				continue
 			}
-			subscriptionName := subscriptions[r.SubscriptionID]
-			if subscriptionName == "" {
-				subscriptionName = r.SubscriptionID
-			}
+			subscriptionName := cmp.Or(subscriptions[r.SubscriptionID], r.SubscriptionID)
 			table = append(table, r.toRecord(subscriptionName, priceCache))
 			activeRows = append(activeRows, r)
 		}
@@ -386,13 +383,16 @@ func mergeAVDHostPoolType(rows []vmModernizationRow, avdHostPoolByVMId map[strin
 	}
 }
 
+// graphQueryFunc is the signature of graph.GraphQuery.Query, injected for the supplementary lookups.
+type graphQueryFunc func(context.Context, string, map[string]string, ...graph.QueryOptions) (*graph.Result, error)
+
 type aroClusterRow struct {
 	AROClusterID       string `json:"AROClusterId"`
 	AROClusterName     string `json:"AROClusterName"`
 	AROResourceGroupID string `json:"AROResourceGroupId"`
 }
 
-func loadAROClusters(ctx context.Context, query func(context.Context, string, map[string]string, ...graph.QueryOptions) (*graph.Result, error), subscriptions map[string]string) map[string]aroClusterRow {
+func loadAROClusters(ctx context.Context, query graphQueryFunc, subscriptions map[string]string) map[string]aroClusterRow {
 	clusters := make(map[string]aroClusterRow)
 	log.Debug().Msg("Executing VM modernization ARO cluster ARG query")
 	result, err := query(ctx, discoverAssessAROQuery, subscriptions)
@@ -437,7 +437,7 @@ const (
 // loadBackupPolicySubtypes returns a lowercase VM ID to policy subtype map. The
 // bool reports whether the query succeeded, so a failed query can be told
 // apart from a VM that simply has no backup.
-func loadBackupPolicySubtypes(ctx context.Context, query func(context.Context, string, map[string]string, ...graph.QueryOptions) (*graph.Result, error), subscriptions map[string]string) (map[string]string, bool) {
+func loadBackupPolicySubtypes(ctx context.Context, query graphQueryFunc, subscriptions map[string]string) (map[string]string, bool) {
 	subtypes := make(map[string]string)
 	log.Debug().Msg("Executing VM modernization backup policy ARG query")
 	result, err := query(ctx, discoverAssessBackupQuery, subscriptions)
@@ -480,7 +480,7 @@ type vmssPoolRow struct {
 	PoolModelVMSize   string `json:"PoolModelVMSize"`
 }
 
-func loadVMSSPools(ctx context.Context, query func(context.Context, string, map[string]string, ...graph.QueryOptions) (*graph.Result, error), subscriptions map[string]string) map[string]vmssPoolRow {
+func loadVMSSPools(ctx context.Context, query graphQueryFunc, subscriptions map[string]string) map[string]vmssPoolRow {
 	pools := make(map[string]vmssPoolRow)
 	log.Debug().Msg("Executing VM modernization VMSS pool ARG query")
 	result, err := query(ctx, discoverAssessVMSSQuery, subscriptions)
@@ -886,12 +886,7 @@ func classifySeriesGeneration(vmSize string) (label string, isTargetGeneration b
 		return "Unknown (no _vN suffix)", false
 	}
 	version := m[1]
-	switch version {
-	case "6", "7":
-		return "v" + version, true
-	default:
-		return "v" + version, false
-	}
+	return "v" + version, version == "6" || version == "7"
 }
 
 // Recommended Execution Method values. The column holds only these four;

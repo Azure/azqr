@@ -10,11 +10,11 @@ import (
 )
 
 func handleServiceHealthPrompt() func(context.Context, mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-	return func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+	return func(_ context.Context, _ mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
 		prompt := `Analyze Azure service health availability over the last 90 days.
 
 Please:
-1. Use the scan-service-health tool to retrieve service health data
+1. Run the service-health plugin with azqr_run_plugin, wait for it with azqr_get_scan (waitSeconds), then read the session with azqr_get_session
 2. Analyze the results focusing on:
    - Resource types and regions with the lowest availability (highest impact)
    - Number of service health events per subscription, region, and resource type

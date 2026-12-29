@@ -1,8 +1,12 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT License.
+
 package models
 
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/rs/zerolog/log"
 )
@@ -10,10 +14,12 @@ import (
 type (
 	// ScanParams holds the configuration of a scan.
 	ScanParams struct {
-		ManagementGroups       []string
-		Subscriptions          []string
-		ResourceGroups         []string
-		OutputName             string
+		ManagementGroups []string
+		Subscriptions    []string
+		ResourceGroups   []string
+		OutputName       string
+		// SessionName is an optional display name for the recorded session; empty lets the store generate one.
+		SessionName            string
 		Stages                 *StageConfigs
 		Xlsx                   bool
 		Mask                   bool
@@ -53,6 +59,8 @@ type (
 		Csv              *bool    `json:"-"`
 		// PluginOnly builds parameters for a plugin-only scan: no stages are enabled.
 		PluginOnly bool `json:"-"`
+		// SessionName is an optional display name for the recorded session.
+		SessionName string `json:"-"`
 	}
 
 	// PluginScanArgs are the user-supplied arguments of a plugin-only scan request.
@@ -106,10 +114,7 @@ func BuildScanParams(args ScanArgs) (*ScanParams, error) {
 		return nil, err
 	}
 
-	mask := true
-	if args.Mask != nil {
-		mask = *args.Mask
-	}
+	mask := args.Mask == nil || *args.Mask
 
 	plugins := map[string]bool{}
 	for _, name := range args.Plugins {
@@ -127,13 +132,12 @@ func BuildScanParams(args ScanArgs) (*ScanParams, error) {
 		ManagementGroups:       managementGroups,
 		Subscriptions:          args.Subscriptions,
 		ResourceGroups:         args.ResourceGroups,
-		OutputName:             "",
+		SessionName:            strings.TrimSpace(args.SessionName),
 		Stages:                 stages,
 		Mask:                   mask,
 		Xlsx:                   args.Xlsx != nil && *args.Xlsx,
 		Csv:                    args.Csv != nil && *args.Csv,
 		JSON:                   args.JSON != nil && *args.JSON,
-		Debug:                  false,
 		ScannerKeys:            args.Services,
 		Filters:                filters,
 		EnabledInternalPlugins: plugins,
@@ -144,22 +148,16 @@ func BuildScanParams(args ScanArgs) (*ScanParams, error) {
 func NewScanParamsForPlugins(args PluginScanArgs) *ScanParams {
 	stages := NewStageConfigs()
 	filters := LoadFilters("", []string{})
-	mask := true
-	if args.Mask != nil {
-		mask = *args.Mask
-	}
+	mask := args.Mask == nil || *args.Mask
 
 	return &ScanParams{
 		ManagementGroups: []string{},
 		Subscriptions:    args.Subscriptions,
 		ResourceGroups:   args.ResourceGroups,
-		OutputName:       "",
 		Stages:           stages,
 		Mask:             mask,
 		Xlsx:             args.Xlsx != nil && *args.Xlsx,
-		Csv:              false,
 		JSON:             args.JSON != nil && *args.JSON,
-		Debug:            false,
 		ScannerKeys:      []string{},
 		Filters:          filters,
 	}

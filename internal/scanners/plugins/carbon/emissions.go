@@ -37,14 +37,14 @@ func (s *Scanner) GetMetadata() plugins.PluginMetadata {
 		License:     "MIT",
 		Type:        plugins.PluginTypeInternal,
 		ColumnMetadata: []plugins.ColumnMetadata{
-			{Name: "Period From"},
-			{Name: "Period To"},
-			{Name: "Resource Type"},
-			{Name: "Latest Month Emissions"},
-			{Name: "Previous Month Emissions"},
-			{Name: "Month-over-Month Change Ratio"},
-			{Name: "Monthly Change Value"},
-			{Name: "Unit"},
+			{Name: "Period From", FilterType: plugins.FilterTypeSearch},
+			{Name: "Period To", FilterType: plugins.FilterTypeSearch},
+			{Name: "Resource Type", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Latest Month Emissions", FilterType: plugins.FilterTypeNone},
+			{Name: "Previous Month Emissions", FilterType: plugins.FilterTypeNone},
+			{Name: "Month-over-Month Change Ratio", FilterType: plugins.FilterTypeNone},
+			{Name: "Monthly Change Value", FilterType: plugins.FilterTypeNone},
+			{Name: "Unit", FilterType: plugins.FilterTypeNone},
 		},
 	}
 }
@@ -60,11 +60,7 @@ type aggregatedEmissions struct {
 func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscriptions map[string]string, params *models.ScanParams) ([]plugins.ExternalPluginOutput, error) {
 	log.Info().Msg("Scanning carbon emissions across subscriptions")
 
-	// Initialize client options with standard retry and throttling configuration
-	clientOptions := az.NewDefaultClientOptions()
-
-	// Initialize the client factory
-	clientFactory, err := armcarbonoptimization.NewClientFactory(cred, clientOptions)
+	clientFactory, err := armcarbonoptimization.NewClientFactory(cred, az.NewDefaultClientOptions())
 	if err != nil {
 		return nil, fmt.Errorf("failed to create carbon optimization client factory: %w", err)
 	}
@@ -76,7 +72,6 @@ func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscri
 	}
 	log.Info().Msgf("Carbon emissions available date range: %s to %s", fromTime.Format("2006-01-02"), toTime.Format("2006-01-02"))
 
-	// Build subscription list
 	subscriptionList := make([]*string, 0, len(subscriptions))
 	for subID := range subscriptions {
 		subscriptionList = append(subscriptionList, to.Ptr(subID))
@@ -87,20 +82,15 @@ func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscri
 	aggregatedResults := make(map[string]*aggregatedEmissions)
 
 	for i := 0; i < len(subscriptionList); i += batchSize {
-		// Check for context cancellation between batches
 		if err := ctx.Err(); err != nil {
 			return nil, fmt.Errorf("scan cancelled: %w", err)
 		}
 
-		end := i + batchSize
-		if end > len(subscriptionList) {
-			end = len(subscriptionList)
-		}
+		end := min(i+batchSize, len(subscriptionList))
 		batch := subscriptionList[i:end]
 
 		log.Info().Msgf("Processing carbon emissions for batch %d-%d of %d subscriptions", i+1, end, len(subscriptionList))
 
-		// Create the carbon query filter for ResourceType category
 		queryFilter := &armcarbonoptimization.ItemDetailsQueryFilter{
 			ReportType:       to.Ptr(armcarbonoptimization.ReportTypeEnumItemDetailsReport),
 			SubscriptionList: batch,
@@ -119,7 +109,6 @@ func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscri
 			PageSize:      to.Ptr[int32](1000),
 		}
 
-		// Execute the request
 		resp, err := clientFactory.NewCarbonServiceClient().QueryCarbonEmissionReports(ctx, queryFilter, nil)
 		if err != nil {
 			// Carbon API might not be available in all subscriptions
@@ -128,7 +117,6 @@ func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscri
 			continue
 		}
 
-		// Parse the response data
 		if resp.Value != nil {
 			log.Info().Msgf("Received %d carbon emission items in response", len(resp.Value))
 			aggregateEmissionItems(resp.Value, params, aggregatedResults)
@@ -138,7 +126,6 @@ func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscri
 	// Build header row from ColumnMetadata (single source of truth).
 	table := [][]string{s.GetMetadata().HeaderRow()}
 
-	// Convert aggregated results to table rows
 	for resourceType, agg := range aggregatedResults {
 		table = append(table, buildEmissionRow(fromTime, toTime, resourceType, *agg))
 	}
@@ -162,7 +149,6 @@ func aggregateEmissionItems(items []armcarbonoptimization.CarbonEmissionDataClas
 		}
 		resourceType := *detailData.ItemName
 
-		// Check if the item should be filtered
 		if params.Filters.Azqr.IsResourceTypeExcluded(resourceType) {
 			continue
 		}
@@ -193,29 +179,18 @@ func buildEmissionRow(fromTime, toTime time.Time, resourceType string, agg aggre
 		fmt.Sprintf("%.2f", agg.latestMonth),
 	}
 
-	// Add optional fields
+	previous, ratio, change := "", "", ""
 	if agg.previousMonth > 0 {
-		row = append(row, fmt.Sprintf("%.2f", agg.previousMonth))
-	} else {
-		row = append(row, "")
+		previous = fmt.Sprintf("%.2f", agg.previousMonth)
 	}
-
 	if agg.previousMonth != 0 {
-		avgRatio := (agg.latestMonth - agg.previousMonth) / agg.previousMonth
-		row = append(row, fmt.Sprintf("%.2f%%", avgRatio*100))
-	} else {
-		row = append(row, "")
+		ratio = fmt.Sprintf("%.2f%%", (agg.latestMonth-agg.previousMonth)/agg.previousMonth*100)
 	}
-
 	if agg.monthlyChangeValue != 0 {
-		row = append(row, fmt.Sprintf("%.2f", agg.monthlyChangeValue))
-	} else {
-		row = append(row, "")
+		change = fmt.Sprintf("%.2f", agg.monthlyChangeValue)
 	}
 
-	row = append(row, "kgCO2e") // kilograms of CO2 equivalent
-
-	return row
+	return append(row, previous, ratio, change, "kgCO2e")
 }
 
 // getAvailableDateRange queries the Carbon API for the available date range

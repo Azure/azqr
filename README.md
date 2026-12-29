@@ -498,10 +498,10 @@ Azure Quick Review includes an MCP server that enables AI assistants to interact
 azqr mcp
 
 # Start MCP server in HTTP mode (for remote/web access)
-azqr mcp --mode http --addr :8080
+azqr mcp --mode http   # 127.0.0.1:8080, bearer token printed to stderr
 ```
 
-> For detailed MCP configuration, see the [Usage documentation](https://azure.github.io/azqr/docs/usage/).
+> For detailed MCP configuration, see the [Usage documentation](https://azure.github.io/azqr/docs/usage/). To run the MCP server on Azure Container Apps behind Microsoft Entra ID with an Azure SRE Agent, see [`infra/`](infra/README.md).
 
 ## CI/CD severity gate
 

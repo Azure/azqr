@@ -36,11 +36,11 @@ func (s *Scanner) GetMetadata() plugins.PluginMetadata {
 		License:     "MIT",
 		Type:        plugins.PluginTypeInternal,
 		ColumnMetadata: []plugins.ColumnMetadata{
-			{Name: "Subscription"},
-			{Name: "Location"},
-			{Name: "Display Name"},
-			{Name: "Logical Zone"},
-			{Name: "Physical Zone"},
+			{Name: "Subscription", FilterType: plugins.FilterTypeSearch},
+			{Name: "Location", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Display Name", FilterType: plugins.FilterTypeNone},
+			{Name: "Logical Zone", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Physical Zone", FilterType: plugins.FilterTypeSearch},
 		},
 	}
 }
@@ -56,12 +56,10 @@ func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscri
 	// az.HTTPClient is safe for concurrent use.
 	httpClient := az.NewHTTPClient(cred, az.DefaultHTTPClientOptions(30*time.Second))
 
-	// Use parallel processing for performance
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	results := make([]zoneMappingResult, 0, len(subscriptions)*10)
 
-	// Process subscriptions in parallel with worker pool
 	const maxWorkers = 5
 	semaphore := make(chan struct{}, maxWorkers)
 
@@ -70,12 +68,10 @@ func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscri
 		go func(subscriptionID, subscriptionName string) {
 			defer wg.Done()
 
-			// Check for context cancellation before acquiring the semaphore
 			if ctx.Err() != nil {
 				return
 			}
 
-			// Acquire semaphore
 			semaphore <- struct{}{}
 			defer func() { <-semaphore }()
 
@@ -91,7 +87,6 @@ func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscri
 				return
 			}
 
-			// Thread-safe append
 			mu.Lock()
 			results = append(results, subResults...)
 			mu.Unlock()
@@ -104,7 +99,6 @@ func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscri
 
 	log.Info().Msgf("Total zone mappings retrieved: %d", len(results))
 
-	// Sort results for consistent output
 	sort.Slice(results, func(i, j int) bool {
 		if results[i].subscriptionName != results[j].subscriptionName {
 			return results[i].subscriptionName < results[j].subscriptionName
@@ -115,7 +109,6 @@ func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscri
 		return results[i].logicalZone < results[j].logicalZone
 	})
 
-	// Convert results to table format
 	for _, result := range results {
 		table = append(table, []string{
 			result.subscriptionName,
@@ -162,9 +155,6 @@ func parseZoneMappings(body []byte, subscriptionID, subscriptionName string) ([]
 	}
 	results := make([]zoneMappingResult, 0)
 	for _, location := range locations {
-		if len(location.AvailabilityZoneMappings) == 0 {
-			continue
-		}
 		for _, mapping := range location.AvailabilityZoneMappings {
 			results = append(results, zoneMappingResult{
 				subscriptionID:   subscriptionID,

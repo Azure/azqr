@@ -12,6 +12,7 @@ import (
 	"github.com/Azure/azqr/internal/models"
 	"github.com/Azure/azqr/internal/pipeline"
 	"github.com/Azure/azqr/internal/profiling"
+	"github.com/Azure/azqr/internal/store"
 	"github.com/rs/zerolog/log"
 
 	"github.com/spf13/cobra"
@@ -73,34 +74,22 @@ func scan(cmd *cobra.Command, scannerKeys []string) error {
 	pluginNames, _ := cmd.Flags().GetStringSlice("plugin")
 
 	var gateCriterion gate.Criterion
-	var gateEnabled bool
 	if failOn != "" {
 		var err error
-		gateCriterion, err = gate.Parse(failOn)
-		if err != nil {
+		if gateCriterion, err = gate.Parse(failOn); err != nil {
 			return err
 		}
-		gateEnabled = true
 	}
 
-	// Get profiling flags if available
-	var cpuProfile, memProfile, traceProfile string
-	if profiling.IsProfilingAvailable() {
-		cpuProfile, _ = cmd.Flags().GetString("cpu-profile")
-		memProfile, _ = cmd.Flags().GetString("mem-profile")
-		traceProfile, _ = cmd.Flags().GetString("trace-profile")
-	}
+	cpuProfile, memProfile, traceProfile := profileFlags(cmd)
 
-	// load filters
 	filters := models.LoadFilters(filtersFile, scannerKeys)
 
-	// Build enabled plugins map from --plugin flag
 	enabledInternalPlugins := map[string]bool{}
 	for _, pluginName := range pluginNames {
 		enabledInternalPlugins[pluginName] = true
 	}
 
-	// Initialize stage configs
 	stageConfigs := models.NewStageConfigsWithDefaults()
 	stageConfigs.ConfigureStages(stageNames)
 
@@ -128,15 +117,27 @@ func scan(cmd *cobra.Command, scannerKeys []string) error {
 		Version:                version,
 	}
 
-	scanner := pipeline.Scanner{}
-	summary, err := scanner.Scan(&params)
+	summary, err := runPersistedOrPlain(cmd, store.SessionKindScan, store.SessionTriggerCLI, &params, func(sc *pipeline.Scanner) (*findings.Summary, error) {
+		return sc.Scan(&params)
+	})
 	if err != nil {
 		return err
 	}
-	if gateEnabled {
+	if failOn != "" {
 		return checkGate(cmd, summary, gateCriterion)
 	}
 	return nil
+}
+
+// profileFlags returns the profiling output paths; they are empty unless profiling is available.
+func profileFlags(cmd *cobra.Command) (cpu, mem, trace string) {
+	if !profiling.IsProfilingAvailable() {
+		return "", "", ""
+	}
+	cpu, _ = cmd.Flags().GetString("cpu-profile")
+	mem, _ = cmd.Flags().GetString("mem-profile")
+	trace, _ = cmd.Flags().GetString("trace-profile")
+	return cpu, mem, trace
 }
 
 func checkGate(cmd *cobra.Command, summary *findings.Summary, criterion gate.Criterion) error {
@@ -164,15 +165,8 @@ func scanWithPlugin(cmd *cobra.Command, scannerKeys []string, pluginName string)
 	debug, _ := cmd.Flags().GetBool("debug")
 	filtersFile, _ := cmd.Flags().GetString("filters")
 
-	// Get profiling flags if available
-	var cpuProfile, memProfile, traceProfile string
-	if profiling.IsProfilingAvailable() {
-		cpuProfile, _ = cmd.Flags().GetString("cpu-profile")
-		memProfile, _ = cmd.Flags().GetString("mem-profile")
-		traceProfile, _ = cmd.Flags().GetString("trace-profile")
-	}
+	cpuProfile, memProfile, traceProfile := profileFlags(cmd)
 
-	// load filters
 	filters := models.LoadFilters(filtersFile, scannerKeys)
 
 	// Enable only the specified plugin
@@ -209,8 +203,38 @@ func scanWithPlugin(cmd *cobra.Command, scannerKeys []string, pluginName string)
 		TraceProfile:           traceProfile,
 	}
 
-	scanner := pipeline.Scanner{}
 	// Call ScanPlugins directly for optimized plugin-only execution
-	_, err := scanner.ScanPlugins(&params)
+	_, err := runPersistedOrPlain(cmd, store.SessionKindPlugin, store.SessionTriggerCLI, &params, func(sc *pipeline.Scanner) (*findings.Summary, error) {
+		return sc.ScanPlugins(&params)
+	})
 	return err
+}
+
+// runPersistedOrPlain opens the session store configured via --store-path (falling back to
+// store.DefaultPath() when unset) and runs scanFn through store.RunPersistedScan so the scan
+// becomes a persisted session. If the store cannot be opened, it logs a warning and runs scanFn
+// against a plain *pipeline.Scanner instead, so store unavailability never blocks an otherwise
+// successful scan and its existing export behavior.
+func runPersistedOrPlain(
+	cmd *cobra.Command,
+	kind store.SessionKind,
+	trigger store.SessionTrigger,
+	params *models.ScanParams,
+	scanFn func(*pipeline.Scanner) (*findings.Summary, error),
+) (*findings.Summary, error) {
+	storePath, _ := cmd.Flags().GetString("store-path")
+
+	st := store.OpenForScan(storePath)
+	if st == nil {
+		return scanFn(&pipeline.Scanner{})
+	}
+	defer func() { _ = st.Close() }()
+
+	var sess *store.Session
+	summary, err := st.RunPersistedScan(kind, trigger, params, version, scanFn, func(s *store.Session) { sess = s })
+	if sess != nil {
+		log.Info().Str("sessionId", sess.ID).Str("scopeId", sess.ScopeID).Msg("Scan session recorded")
+	}
+
+	return summary, err
 }

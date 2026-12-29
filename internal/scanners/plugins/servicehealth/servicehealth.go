@@ -36,12 +36,12 @@ func (s *Scanner) GetMetadata() plugins.PluginMetadata {
 		License:     "MIT",
 		Type:        plugins.PluginTypeInternal,
 		ColumnMetadata: []plugins.ColumnMetadata{
-			{Name: "Subscription ID"},
-			{Name: "Target Region"},
-			{Name: "Target Resource Type"},
-			{Name: "Estimated Event-Free %"},
-			{Name: "Events Count"},
-			{Name: "Affected Resources"},
+			{Name: "Subscription ID", FilterType: plugins.FilterTypeSearch},
+			{Name: "Target Region", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Target Resource Type", FilterType: plugins.FilterTypeDropdown},
+			{Name: "Estimated Event-Free %", FilterType: plugins.FilterTypeNone},
+			{Name: "Events Count", FilterType: plugins.FilterTypeNone},
+			{Name: "Affected Resources", FilterType: plugins.FilterTypeNone},
 		},
 	}
 }
@@ -130,7 +130,6 @@ func (s *Scanner) Scan(ctx context.Context, cred azcore.TokenCredential, subscri
 		return rows[i].TargetResourceType < rows[j].TargetResourceType
 	})
 
-	// Convert to table format
 	for _, row := range rows {
 		table = append(table, []string{
 			row.SubscriptionID,

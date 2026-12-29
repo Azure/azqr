@@ -1,0 +1,13 @@
+subscription_id = "00000000-0000-0000-0000-000000000000"
+name            = "azqr"
+location        = "swedencentral"
+
+# azqr image repository and tag. The image must contain the --auth oidc mode and Entra PostgreSQL auth.
+azqr_image     = "ghcr.io/azure/azqr"
+azqr_image_tag = "latest"
+
+# Subscriptions azqr and the SRE agent may assess (defaults to the deployment subscription).
+# target_subscription_ids = ["00000000-0000-0000-0000-000000000000"]
+
+# Defaults to the identity running Terraform when omitted.
+# ui_user_object_ids = ["<user-or-group-object-id>"]

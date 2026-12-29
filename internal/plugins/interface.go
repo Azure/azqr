@@ -136,7 +136,8 @@ func (m PluginMetadata) HeaderRow() []string {
 
 // ColumnMetadata defines filtering behavior for a column in the viewer
 type ColumnMetadata struct {
-	Name string `json:"name"` // Display name (e.g., "Latest Month Emissions")
+	Name       string     `json:"name"`       // Display name (e.g., "Latest Month Emissions")
+	FilterType FilterType `json:"filterType"` // "none", "dropdown", or "search"; empty means undeclared
 }
 
 // ExternalPluginOutput represents the output from a plugin execution

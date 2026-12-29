@@ -1,0 +1,20 @@
+coverage:
+  status:
+    project:
+      default:
+        target: auto
+        threshold: 1%
+    patch:
+      default:
+        target: 70%
+        threshold: 5%
+
+ignore:
+  - "hack/**"
+  - "test/**"
+  - "**/zz_generated.*"
+  - "cmd/azqr/commands/**"
+  - "internal/webui/**"
+
+comment:
+  require_changes: true
