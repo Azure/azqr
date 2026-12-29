@@ -1,6 +1,19 @@
 // Azure Resource Graph Query
-// This resource graph query will return all AVD host pools that does not have scheduled agent updates configured
+// Returns non-validation, non-Cloud PC AVD host pools without scheduled agent updates configured.
+// Maintained in place because upstream APRL is no longer maintained (see #1157).
+// Design choice: validation host pools (validationEnvironment == true) are excluded because
+// Scheduled Agent Updates defer updates until after full production flighting, conflicting with
+// early validation testing.
+// Cost/ops note: Scheduled Agent Updates require session hosts to be powered on during one
+// 2-hour maintenance window per week (a second optional window increases keep-awake exposure up
+// to 4 hours/week; aligning inside normal powered-on hours avoids net-new compute). Optional
+// WVDAgentHealthStatus logging has no export fee, but is Analytics-tier only with retention
+// beyond 30 days billed separately.
 resources
 | where type =~ "Microsoft.DesktopVirtualization/hostpools"
+| where coalesce(tobool(properties.cloudPcResource), false) == false
+| where coalesce(tobool(properties.validationEnvironment), false) == false
 | where isnull(properties.agentUpdate)
+    or tostring(properties.agentUpdate.type) !~ "Scheduled"
+    or coalesce(array_length(properties.agentUpdate.maintenanceWindows), 0) == 0
 | project recommendationId = "979ff8be-5f3a-4d8e-9aa3-407ecdd6d6f7", name, id, tags, param1 = 'No scheduled agent updates'
